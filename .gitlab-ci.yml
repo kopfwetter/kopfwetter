@@ -62,7 +62,7 @@ crypto-vectors:
         curl -fsSL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
         mkdir -p "$ANDROID_HOME/cmdline-tools" && unzip -q /tmp/clt.zip -d /tmp/clt && mv /tmp/clt/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
       fi
-    - yes | sdkmanager --licenses > /dev/null
+    - (yes || true) | sdkmanager --licenses > /dev/null
     - sdkmanager --install "platform-tools" "platforms;android-36" > /dev/null
     - cd mobile && npm ci --no-audit --no-fund && npm run build && npx cap sync android && cd android
     - VER="$KW_VERSION_NAME"
