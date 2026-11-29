@@ -1,5 +1,5 @@
 # Tests für Server und Kryptografie bei jedem Push und Merge Request
-stages: [test, build]
+stages: [test, build, release]
 
 secrets:
   stage: test
@@ -21,9 +21,11 @@ crypto-vectors:
     - node tests/vectors/check.mjs
 
 # ---------------------------------------------------------------- Android
-# Baut die App ohne lokales Android Studio. Debug-APK: manuell im Pipeline-Menü starten.
-# Release (APK + AAB, signiert): bei Tags v*, wenn die Variablen KW_KEYSTORE_FILE (Typ „File“),
-# KW_KEYSTORE_PASSWORD, KW_KEY_ALIAS und KW_KEY_PASSWORD gesetzt sind (Settings → CI/CD → Variables, „Protected“, „Masked“).
+# Baut die App ohne lokales Android Studio. Anleitung: docs/android-release.md
+# Debug-APK: manuell im Pipeline-Menü starten.
+# Release (APK + AAB, signiert): bei Tags vX.Y.Z, wenn KW_KEYSTORE_FILE (Typ „File“), KW_KEYSTORE_PASSWORD,
+# KW_KEY_ALIAS und KW_KEY_PASSWORD gesetzt sind (Settings → CI/CD → Variables, „Protected“).
+# Version: Tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203.
 .android:
   stage: build
   image: node:22-bookworm
@@ -36,6 +38,22 @@ crypto-vectors:
     key: android-v1
     paths: [.android-sdk/, .gradle-home/caches/, .gradle-home/wrapper/]
   before_script:
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        if ! echo "$CI_COMMIT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "Tag '$CI_COMMIT_TAG' hat nicht das Format vX.Y.Z (z. B. v1.2.3)."; exit 1
+        fi
+        IFS=. read -r MA MI PA <<< "${CI_COMMIT_TAG#v}"
+        if [ "$MI" -gt 99 ] || [ "$PA" -gt 99 ] || [ "$MA" -gt 2000 ]; then
+          echo "Minor und Patch dürfen höchstens 99 sein, Major höchstens 2000."; exit 1
+        fi
+        export KW_VERSION_NAME="$MA.$MI.$PA"
+        export KW_VERSION_CODE=$(( MA * 10000 + MI * 100 + PA ))
+      else
+        export KW_VERSION_NAME="0.0.0-dev.$CI_COMMIT_SHORT_SHA"
+        export KW_VERSION_CODE=1
+      fi
+      echo "versionName=$KW_VERSION_NAME versionCode=$KW_VERSION_CODE"
     - apt-get update -qq && apt-get install -y -qq unzip > /dev/null
     - mkdir -p /opt/jdk && curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse" | tar -xz -C /opt/jdk --strip-components=1
     - export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
@@ -47,7 +65,7 @@ crypto-vectors:
     - yes | sdkmanager --licenses > /dev/null
     - sdkmanager --install "platform-tools" "platforms;android-36" > /dev/null
     - cd mobile && npm ci --no-audit --no-fund && npm run build && npx cap sync android && cd android
-    - VER=$(grep -m1 versionName app/build.gradle | sed -E 's/.*"(.*)".*/\1/')
+    - VER="$KW_VERSION_NAME"
 
 android-debug:
   extends: .android
@@ -67,10 +85,44 @@ android-release:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v/ && $KW_KEYSTORE_FILE'
   script:
+    # Die File-Variable enthält die .jks als Base64 (GitLab speichert nur Text). Zurückwandeln, falls nötig.
+    - |
+      if base64 -d "$KW_KEYSTORE_FILE" > /tmp/kw-release.jks 2>/dev/null && [ -s /tmp/kw-release.jks ]; then
+        export KW_KEYSTORE_FILE=/tmp/kw-release.jks
+      fi
     - ./gradlew --no-daemon assembleRelease bundleRelease
     - cp app/build/outputs/apk/release/app-release.apk "$CI_PROJECT_DIR/kopfwetter-$VER.apk"
     - cp app/build/outputs/bundle/release/app-release.aab "$CI_PROJECT_DIR/kopfwetter-$VER.aab"
+    - cd "$CI_PROJECT_DIR" && sha256sum kopfwetter-$VER.apk kopfwetter-$VER.aab > kopfwetter-$VER.sha256 && cat kopfwetter-$VER.sha256
+    - printf 'ANDROID_JOB_ID=%s\nKW_VERSION_NAME=%s\nKW_VERSION_CODE=%s\n' "$CI_JOB_ID" "$KW_VERSION_NAME" "$KW_VERSION_CODE" > release.env
   artifacts:
     name: kopfwetter-android-$CI_COMMIT_TAG
-    paths: [kopfwetter-*.apk, kopfwetter-*.aab]
+    paths: [kopfwetter-*.apk, kopfwetter-*.aab, kopfwetter-*.sha256]
+    reports:
+      dotenv: release.env
     expire_in: never
+
+# Legt unter Deploy → Releases eine Seite mit Download-Links an.
+android-gitlab-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs: [android-release]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/ && $KW_KEYSTORE_FILE'
+  script:
+    - echo "Release $CI_COMMIT_TAG (versionCode $KW_VERSION_CODE)"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: Kopfwetter $KW_VERSION_NAME
+    description: "Android-Version $KW_VERSION_NAME (versionCode $KW_VERSION_CODE). APK zum direkten Installieren, AAB für Google Play, Prüfsummen in der .sha256-Datei."
+    assets:
+      links:
+        - name: kopfwetter-$KW_VERSION_NAME.apk
+          url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.apk
+          link_type: package
+        - name: kopfwetter-$KW_VERSION_NAME.aab
+          url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.aab
+          link_type: package
+        - name: kopfwetter-$KW_VERSION_NAME.sha256
+          url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.sha256
+          link_type: other
