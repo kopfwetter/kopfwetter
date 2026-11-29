@@ -16,8 +16,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Signatur für Release-Builds: Pfad und Passwörter kommen aus Umgebungsvariablen (lokal oder als
+    // GitLab-CI/CD-Variablen), nie aus dem Repository. Ohne KW_KEYSTORE_FILE bleibt der Release-Build unsigniert.
+    signingConfigs {
+        release {
+            def ks = System.getenv("KW_KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("KW_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KW_KEY_ALIAS")
+                keyPassword System.getenv("KW_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("KW_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

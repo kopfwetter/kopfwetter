@@ -87,12 +87,31 @@ und solltest das Projekt nicht als medizinisches Angebot darstellen. Das ist kei
 ## Ins Netz stellen (Cloudflare Tunnel)
 
 ```yaml
-# cloudflared config.yml
+# cloudflared config.yml – alle Adressen zeigen auf denselben Container
 ingress:
   - hostname: kopfwetter.app
     service: http://localhost:8085
+  - hostname: web.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: gefuehle.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: fragebogen.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: tabletten.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: muster.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: therapie.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: journal.kopfwetter.app
+    service: http://localhost:8085
+  - hostname: teilen.kopfwetter.app
+    service: http://localhost:8085
   - service: http_status:404
 ```
+
+Jeder Hostname braucht außerdem einen DNS-Eintrag auf den Tunnel, z. B.
+`cloudflared tunnel route dns <tunnel> muster.kopfwetter.app`. Danach `sudo systemctl restart cloudflared`.
 
 - Setze **kein** `httpHostHeader`, denn die App vergleicht `Origin` mit `Host`.
 - Optional als zusätzliche Schicht: eine **Cloudflare-Access**-Policy nur für deine E-Mail. Dann muss ein Angreifer zuerst an Cloudflare vorbei und danach noch Passwort und 2FA überwinden.

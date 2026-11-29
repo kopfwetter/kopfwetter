@@ -39,6 +39,40 @@ In Android Studio: Run (Emulator oder Gerät).
 
 Nach jeder Änderung an der Weboberfläche (`../static`) genügt `npm run sync` und ein neuer Build.
 
+## Android-App ohne Android Studio bauen (GitLab CI)
+
+Die Pipeline in `.gitlab-ci.yml` baut die Android-App auf den GitLab-Runnern:
+
+- **Debug-APK:** In GitLab unter *Build → Pipelines* die letzte Pipeline öffnen und den Job `android-debug` mit ▶ starten.
+  Das Ergebnis `kopfwetter-<version>-debug.apk` liegt danach unter *Artifacts* (30 Tage). Zum Testen auf dem Handy
+  herunterladen und installieren („Installation aus unbekannten Quellen“ für den Browser oder Dateimanager erlauben).
+  Debug-Builds sind mit einem wechselnden Testschlüssel signiert: Vor dem nächsten Debug-Build die App deinstallieren.
+- **Release (APK + AAB):** startet automatisch bei einem Tag `v*` (z. B. `git tag v1.0.0 && git push --tags`), sobald
+  die Signatur hinterlegt ist. Das AAB ist für Google Play, das APK für F-Droid-ähnliche Wege und zum direkten Installieren.
+
+### Signaturschlüssel einmalig anlegen
+
+```bash
+keytool -genkeypair -v -keystore kopfwetter-release.jks -alias kopfwetter -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Den Schlüssel und die Passwörter sicher aufbewahren (Passwortmanager, Backup). Ohne sie sind keine Updates der
+veröffentlichten App möglich. Die `.jks`-Datei gehört **nicht** ins Repository.
+
+In GitLab unter *Settings → CI/CD → Variables* anlegen, jeweils „Protected“, Passwörter zusätzlich „Masked“:
+
+| Variable | Typ | Inhalt |
+|---|---|---|
+| `KW_KEYSTORE_FILE` | File | die `.jks`-Datei |
+| `KW_KEYSTORE_PASSWORD` | Variable | Passwort des Keystores |
+| `KW_KEY_ALIAS` | Variable | `kopfwetter` |
+| `KW_KEY_PASSWORD` | Variable | Passwort des Schlüssels |
+
+Tags `v*` unter *Settings → Repository → Protected tags* schützen, damit geschützte Variablen dort ankommen.
+Lokal funktioniert dieselbe Signatur, wenn die vier Variablen in der Shell gesetzt sind (`./gradlew bundleRelease`).
+
+Vor jeder neuen Version in `android/app/build.gradle` `versionCode` erhöhen und `versionName` anpassen.
+
 ## Server-Einstellungen für die App
 
 In der `.env` des Servers (die Standardwerte passen meistens):
