@@ -2054,7 +2054,7 @@
     document.body.classList.toggle("crisis", on);
     $("pane-crisis").hidden = !on;
     document.querySelector(".tabs").hidden = on;
-    $("crisis-switch").hidden = on || readOnly;
+    $("crisis-on").hidden = on || readOnly;
     if (on) {
       $("pane-today").hidden = true; $("pane-more").hidden = true;
       $("crisis-off").disabled = readOnly;

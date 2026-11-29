@@ -34,7 +34,7 @@
       <h1>Kopfwetter</h1>
       <p class="sub">Dein Stimmungstagebuch. Ein paar Minuten am Tag, ehrlich, nicht perfekt.</p>
     </div>
-    <div class="who" id="who-wrap" hidden><span class="small" id="who"></span><button class="btn crisis-btn" id="open-plan" type="button">Krisenplan</button><button class="btn" id="logout" type="button">Abmelden</button></div>
+    <div class="who" id="who-wrap" hidden><span class="small" id="who"></span><button class="btn crisis-btn" id="crisis-on" type="button" hidden>Krisenmodus</button><button class="btn crisis-btn" id="open-plan" type="button">Krisenplan</button><button class="btn" id="logout" type="button">Abmelden</button></div>
   </header>
   <div class="status" id="status" role="status">Lade …</div>
 
@@ -181,7 +181,6 @@
       <button class="tab" id="tab-today" role="tab" type="button" aria-selected="true" aria-controls="pane-today">Heute</button>
       <button class="tab" id="tab-more" role="tab" type="button" aria-selected="false" aria-controls="pane-more">Verlauf &amp; mehr</button>
     </div>
-    <p class="crisis-switch" id="crisis-switch" hidden><button class="link" id="crisis-on" type="button">Schwere Phase? Krisenmodus einschalten</button> <span class="small">Zeigt nur noch das Nötigste und Hilfe.</span></p>
     <div class="stack" id="pane-crisis" hidden>
       <section class="card crisis-head" aria-labelledby="cmTitle">
         <div class="fhead"><h2 id="cmTitle">Krisenmodus</h2><button class="btn" id="crisis-off" type="button">Krisenmodus beenden</button></div>

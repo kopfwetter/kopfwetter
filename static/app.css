@@ -113,6 +113,12 @@ h1 { hyphens: auto; }
   h1 { font-size: 1.5rem; }
   .top { flex-direction: column; align-items: stretch; }
   .who { justify-content: space-between; order: -1; }
+  /* Name und Abmelden oben, die beiden Krisen-Knöpfe darunter nebeneinander, gleich breit */
+  .who:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .who #who { grid-row: 1; grid-column: 1; overflow-wrap: anywhere; }
+  .who #logout { grid-row: 1; grid-column: 2; justify-self: end; }
+  .who .crisis-btn { grid-row: 2; padding: 12px; }
+  .who .crisis-btn[hidden] + .crisis-btn { grid-column: 1 / -1; }
   .top .btn { padding: 8px 12px; }
   .day { order: -1; flex-basis: 100%; }
   input[type="date"] { flex: 1; }
@@ -398,7 +404,6 @@ input[type="time"] { font: inherit; color: var(--ink); background: var(--surface
 #feel-msg:empty { display: none; }
 
 /* ---------------------------------------------------------------- Krisenmodus: ruhig, groß, wenig */
-.crisis-switch { margin: -8px 0 0; font-size: .92rem; color: var(--muted); }
 body.crisis { font-size: 17.5px; }
 body.crisis #rk-banner, body.crisis .tabs { display: none !important; }
 body.crisis .card { gap: 18px; }
