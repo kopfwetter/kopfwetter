@@ -1,5 +1,7 @@
 # Android-App bauen und veröffentlichen
 
+Für iOS siehe [ios-release.md](ios-release.md). Ein Tag `vX.Y.Z` baut beide Plattformen.
+
 Die Android-App wird ausschließlich in der GitLab-Pipeline gebaut. Auf dem Mac brauchst du weder Android Studio noch
 das Android-SDK – nur `git`, `keytool` (kommt mit einem JDK, siehe Schritt 1) und einen Passwortmanager.
 
@@ -141,11 +143,14 @@ SHA-256-Fingerabdruck muss mit dem aus Schritt 1.4 übereinstimmen.
 
 Nur solange die Version **nirgends hochgeladen** wurde:
 
-```bash
-git tag -d v1.0.0 && git push origin :refs/tags/v1.0.0
-```
-
-Danach in GitLab die Release-Seite löschen. Ist die Version schon bei Google Play, nimm stattdessen die nächste
+1. In GitLab unter **Code → Tags** beim Tag auf das Papierkorb-Symbol klicken. Geschützte Tags lassen sich nur dort
+   löschen, `git push origin :refs/tags/…` lehnt GitLab ab. Eine eventuell angelegte Release-Seite unter
+   **Deploy → Releases** vorher löschen.
+2. Lokal löschen und neu setzen:
+   ```bash
+   git tag -d v1.0.0
+   git tag -a v1.0.0 -m "Kopfwetter 1.0.0" && git push origin v1.0.0
+   ``` Ist die Version schon bei Google Play, nimm stattdessen die nächste
 Nummer (`v1.0.1`).
 
 ## 5. Google Play

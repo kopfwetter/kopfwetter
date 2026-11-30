@@ -48,6 +48,12 @@ steht in [`docs/android-release.md`](../docs/android-release.md).
 Kurz: Debug-APK über den manuellen Job `android-debug`; Release mit `git tag -a v1.2.3 -m "…" && git push origin v1.2.3`
 (ergibt versionName `1.2.3`, versionCode `10203`).
 
+## iOS-App bauen (GitLab CI)
+
+Die iOS-App baut die Pipeline auf den macOS-Runnern von GitLab, mit fastlane für Signatur und TestFlight-Upload.
+Apple-Konto, API-Schlüssel, Zertifikate und Veröffentlichung: [`docs/ios-release.md`](../docs/ios-release.md).
+Ohne Apple-Konto prüft der manuelle Job `ios-simulator`, ob die App baut.
+
 ## Server-Einstellungen für die App
 
 In der `.env` des Servers (die Standardwerte passen meistens):

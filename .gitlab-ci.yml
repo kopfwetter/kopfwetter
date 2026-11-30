@@ -25,7 +25,7 @@ crypto-vectors:
 # Debug-APK: manuell im Pipeline-Menü starten.
 # Release (APK + AAB, signiert): bei Tags vX.Y.Z, wenn KW_KEYSTORE_FILE (Typ „File“), KW_KEYSTORE_PASSWORD,
 # KW_KEY_ALIAS und KW_KEY_PASSWORD gesetzt sind (Settings → CI/CD → Variables, „Protected“).
-# Version: Tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203.
+# Version: Tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203 (mobile/scripts/ci-version.sh).
 .android:
   stage: build
   image: node:22-bookworm
@@ -38,22 +38,7 @@ crypto-vectors:
     key: android-v1
     paths: [.android-sdk/, .gradle-home/caches/, .gradle-home/wrapper/]
   before_script:
-    - |
-      if [ -n "$CI_COMMIT_TAG" ]; then
-        if ! echo "$CI_COMMIT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-          echo "Tag '$CI_COMMIT_TAG' hat nicht das Format vX.Y.Z (z. B. v1.2.3)."; exit 1
-        fi
-        IFS=. read -r MA MI PA <<< "${CI_COMMIT_TAG#v}"
-        if [ "$MI" -gt 99 ] || [ "$PA" -gt 99 ] || [ "$MA" -gt 2000 ]; then
-          echo "Minor und Patch dürfen höchstens 99 sein, Major höchstens 2000."; exit 1
-        fi
-        export KW_VERSION_NAME="$MA.$MI.$PA"
-        export KW_VERSION_CODE=$(( MA * 10000 + MI * 100 + PA ))
-      else
-        export KW_VERSION_NAME="0.0.0-dev.$CI_COMMIT_SHORT_SHA"
-        export KW_VERSION_CODE=1
-      fi
-      echo "versionName=$KW_VERSION_NAME versionCode=$KW_VERSION_CODE"
+    - . mobile/scripts/ci-version.sh
     - apt-get update -qq && apt-get install -y -qq unzip > /dev/null
     - mkdir -p /opt/jdk && curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse" | tar -xz -C /opt/jdk --strip-components=1
     - export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
@@ -126,3 +111,67 @@ android-gitlab-release:
         - name: kopfwetter-$KW_VERSION_NAME.sha256
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.sha256
           link_type: other
+
+# ---------------------------------------------------------------- iOS
+# Läuft auf den macOS-Runnern von GitLab (GitLab for Open Source / Ultimate). Anleitung: docs/ios-release.md
+# ios-simulator: prüft ohne Apple-Konto, ob die App baut (manuell starten).
+# ios-certs: legt einmalig Zertifikat und Provisioning-Profil an und speichert sie verschlüsselt als Secure Files (manuell).
+# ios-release: bei Tags vX.Y.Z signierte .ipa bauen und zu TestFlight hochladen.
+.ios:
+  stage: build
+  tags: [saas-macos-medium-m1]
+  image: macos-26-xcode-26
+  variables:
+    LANG: en_US.UTF-8
+    LC_ALL: en_US.UTF-8
+    FASTLANE_SKIP_UPDATE_CHECK: "1"
+    FASTLANE_HIDE_CHANGELOG: "1"
+  before_script:
+    - . mobile/scripts/ci-version.sh
+    - |
+      if ! node -v 2>/dev/null | grep -Eq '^v(2[2-9]|[3-9][0-9])'; then
+        brew install node@22 > /dev/null && export PATH="$(brew --prefix node@22)/bin:$PATH"
+      fi
+      node -v && xcodebuild -version
+    - cd mobile && npm ci --no-audit --no-fund && npm run build && npx cap sync ios && cd ios/App
+
+ios-simulator:
+  extends: .ios
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - |
+      if ! xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+          MARKETING_VERSION="$KW_VERSION_NAME" CURRENT_PROJECT_VERSION="$KW_VERSION_CODE" \
+          CODE_SIGNING_ALLOWED=NO build > "$CI_PROJECT_DIR/xcodebuild.log" 2>&1; then
+        grep -E "error:|fatal" "$CI_PROJECT_DIR/xcodebuild.log" | head -n 50; tail -n 60 "$CI_PROJECT_DIR/xcodebuild.log"; exit 1
+      fi
+      tail -n 5 "$CI_PROJECT_DIR/xcodebuild.log"
+    - cd build/Build/Products/Debug-iphonesimulator && zip -qry "$CI_PROJECT_DIR/kopfwetter-$KW_VERSION_NAME-simulator.zip" App.app
+  artifacts:
+    when: always
+    paths: [kopfwetter-*-simulator.zip, xcodebuild.log]
+    expire_in: 7 days
+
+ios-certs:
+  extends: .ios
+  rules:
+    - if: '$ASC_KEY_ID && $KW_GITLAB_TOKEN && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+  script:
+    - fastlane certs
+
+ios-release:
+  extends: .ios
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/ && $ASC_KEY_ID'
+  script:
+    - fastlane beta
+    - cp build/Kopfwetter.ipa "$CI_PROJECT_DIR/kopfwetter-$KW_VERSION_NAME.ipa"
+  artifacts:
+    name: kopfwetter-ios-$CI_COMMIT_TAG
+    paths: [kopfwetter-*.ipa]
+    expire_in: 90 days
