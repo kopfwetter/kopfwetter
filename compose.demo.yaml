@@ -15,7 +15,7 @@ services:
     volumes:
       - ./data-demo:/data
     ports:
-      - "127.0.0.1:8087:8000"
+      - "127.0.0.1:3013:8000"
     read_only: true
     tmpfs:
       - /tmp

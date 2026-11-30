@@ -96,7 +96,9 @@ Anmelden wieder da; die Anmeldung auf dem Gerät musst du neu machen.
 
 ### Versionsnummern
 
-Die Version kommt allein aus dem Git-Tag. In `build.gradle` änderst du nichts mehr von Hand.
+Die Version steht in `mobile/version.properties` und im passenden Git-Tag `vX.Y.Z`. Beides setzt das Skript
+`mobile/scripts/release.sh` in einem Schritt; von Hand änderst du nichts. Die Pipeline bricht ab, wenn Tag und Datei
+nicht zusammenpassen. Die Datei braucht F-Droid, das die App selbst aus dem Quellcode baut (siehe [fdroid.md](fdroid.md)).
 
 | Tag | versionName (sichtbar) | versionCode (für Android/Play) |
 |---|---|---|
@@ -120,14 +122,19 @@ für grundlegende Änderungen.
 
 ```bash
 git switch main && git pull
-git tag -a v1.0.0 -m "Kopfwetter 1.0.0"
-git push origin v1.0.0
+# optional: Änderungsnotizen für F-Droid, Dateiname = versionCode
+#   fastlane/metadata/android/de-DE/changelogs/10100.txt und en-US/changelogs/10100.txt
+sh mobile/scripts/release.sh 1.1.0
+git push && git push origin v1.1.0
 ```
+
+Das Skript prüft, dass die neue Version höher ist und keine ungespeicherten Änderungen vorliegen, setzt
+`mobile/version.properties`, committet („release: Kopfwetter 1.1.0“) und legt den Tag an.
 
 Die Pipeline baut dann:
 
 1. `android-release` – signierte APK und AAB, dazu `kopfwetter-1.0.0.sha256`. Im Log steht
-   `versionName=1.0.0 versionCode=10000` zur Kontrolle.
+   `versionName=1.1.0 versionCode=10100` zur Kontrolle.
 2. `android-gitlab-release` – legt unter **Deploy → Releases** die Seite „Kopfwetter 1.0.0“ mit Download-Links an.
    Die Dateien verfallen nicht.
 
@@ -146,12 +153,14 @@ Nur solange die Version **nirgends hochgeladen** wurde:
 1. In GitLab unter **Code → Tags** beim Tag auf das Papierkorb-Symbol klicken. Geschützte Tags lassen sich nur dort
    löschen, `git push origin :refs/tags/…` lehnt GitLab ab. Eine eventuell angelegte Release-Seite unter
    **Deploy → Releases** vorher löschen.
-2. Lokal löschen und neu setzen:
+2. Lokal löschen und auf dem aktuellen Commit neu setzen (`mobile/version.properties` stimmt ja schon):
    ```bash
-   git tag -d v1.0.0
-   git tag -a v1.0.0 -m "Kopfwetter 1.0.0" && git push origin v1.0.0
-   ``` Ist die Version schon bei Google Play, nimm stattdessen die nächste
-Nummer (`v1.0.1`).
+   git tag -d v1.1.0
+   git tag -a v1.1.0 -m "Kopfwetter 1.1.0" && git push origin v1.1.0
+   ```
+
+Ist die Version schon bei Google Play oder F-Droid, nimm stattdessen die nächste Nummer
+(`sh mobile/scripts/release.sh 1.1.1`).
 
 ## 5. Google Play
 
@@ -183,6 +192,7 @@ nötig. Das ist ein eigener Schritt, wenn es so weit ist.
 | Meldung im Job-Log | Ursache und Lösung |
 |---|---|
 | `Tag '…' hat nicht das Format vX.Y.Z` | Tag löschen (siehe oben) und korrekt neu setzen. |
+| `mobile/version.properties (…) passt nicht zum Tag` | Tag wurde von Hand gesetzt. Tag löschen und mit `sh mobile/scripts/release.sh X.Y.Z` neu anlegen. |
 | Release-Job erscheint nicht | Tag `v*` nicht geschützt, oder `KW_KEYSTORE_FILE` fehlt bzw. ist nicht „Protected“. |
 | `Keystore was tampered with, or password was incorrect` | `KW_KEYSTORE_PASSWORD` falsch, oder Base64-Inhalt unvollständig eingefügt. |
 | `Invalid keystore format` | `KW_KEYSTORE_FILE` ist nicht Base64-kodiert eingetragen (Schritt 2.1). |

@@ -29,9 +29,10 @@ await build({
   logLevel: "warning",
 });
 
-// index.html: native.js vor app.js laden und eine Content-Security-Policy setzen (im Web kommt sie als Header vom Server)
+// index.html: native.js vor app.js laden und eine Content-Security-Policy setzen (im Web kommt sie als Header vom Server).
+// connect-src erlaubt alle https-Ziele, weil in der App ein eigener Server eingetragen werden kann.
 let html = readFileSync(join(root, "..", "static", "index.html"), "utf8");
-const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${server}; object-src 'none'; base-uri 'none'; form-action 'self'`;
+const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'`;
 html = html.replace('<meta name="referrer" content="no-referrer">',
   `<meta name="referrer" content="no-referrer">\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 html = html.replace('<script src="/static/app.js" defer></script>', '<script src="/static/native.js" defer></script>\n<script src="/static/app.js" defer></script>');

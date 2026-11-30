@@ -1,0 +1,40 @@
+# Vorlage für fdroiddata: Datei metadata/app.kopfwetter.yml im Fork von https://gitlab.com/fdroid/fdroiddata
+# Vor dem Einreichen NODE_VERSION und NODE_SHA256 ersetzen (siehe docs/fdroid.md, Schritt 3).
+Categories:
+  - Sports & Health
+License: AGPL-3.0-or-later
+AuthorName: Torsten Albrecht
+WebSite: https://kopfwetter.app
+SourceCode: https://gitlab.com/kopfwetter/kopfwetter
+IssueTracker: https://gitlab.com/kopfwetter/kopfwetter/-/issues
+Changelog: https://gitlab.com/kopfwetter/kopfwetter/-/releases
+
+AutoName: Kopfwetter
+
+RepoType: git
+Repo: https://gitlab.com/kopfwetter/kopfwetter.git
+
+Builds:
+  - versionName: 1.1.0
+    versionCode: 10100
+    commit: v1.1.0
+    subdir: mobile/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y curl xz-utils
+      - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/vNODE_VERSION/node-vNODE_VERSION-linux-x64.tar.xz
+      - echo "NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c -
+      - tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
+    gradle:
+      - yes
+    build:
+      - cd ../..
+      - npm ci --no-audit --no-fund
+      - npm run build
+      - npx cap sync android
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+UpdateCheckData: mobile/version.properties|versionCode=(\d+)|mobile/version.properties|versionName=(\S+)
+CurrentVersion: 1.1.0
+CurrentVersionCode: 10100

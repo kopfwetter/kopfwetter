@@ -463,3 +463,8 @@ body:not(.addon-patterns) [data-addon="patterns"], body:not(.addon-therapy) [dat
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch:disabled { opacity: .55; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .switch .knob { transition: none; } }
+
+/* ---------------------------------------------------------------- Serverwahl (nur App) */
+.server-box { padding-top: 14px; padding-bottom: 14px; }
+.server-box .fhead { gap: 10px; flex-wrap: wrap; justify-content: flex-start; }
+.server-box .small-h { font-size: 1rem; margin: 0; }

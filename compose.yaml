@@ -10,7 +10,7 @@ services:
       - ./data:/data
     # Nur lokal erreichbar; nach außen über Cloudflare Tunnel (oder Reverse Proxy mit TLS)
     ports:
-      - "127.0.0.1:8085:8000"
+      - "127.0.0.1:3011:8000"
     read_only: true
     tmpfs:
       - /tmp

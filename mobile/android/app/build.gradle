@@ -1,9 +1,12 @@
 apply plugin: 'com.android.application'
 
-// Version kommt aus der Pipeline (Tag v1.2.3 → versionName 1.2.3, versionCode 10203), siehe docs/android-release.md.
-// Ohne die Variablen (lokaler Bau, Debug-Build) gelten die Platzhalter unten.
-def kwVersionName = System.getenv("KW_VERSION_NAME") ?: "0.0.0-dev"
-def kwVersionCode = (System.getenv("KW_VERSION_CODE") ?: "1") as Integer
+// Version: aus der Pipeline (KW_VERSION_NAME/KW_VERSION_CODE, aus dem Tag berechnet), sonst aus mobile/version.properties
+// (gesetzt von mobile/scripts/release.sh; so baut auch F-Droid). Siehe docs/android-release.md.
+def kwProps = new Properties()
+def kwPropsFile = rootProject.file("../version.properties")
+if (kwPropsFile.exists()) kwPropsFile.withInputStream { kwProps.load(it) }
+def kwVersionName = System.getenv("KW_VERSION_NAME") ?: kwProps.getProperty("versionName", "0.0.0-dev")
+def kwVersionCode = (System.getenv("KW_VERSION_CODE") ?: kwProps.getProperty("versionCode", "1")) as Integer
 
 android {
     namespace = "app.kopfwetter"
@@ -65,11 +68,4 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}
+// Kein Google-Services-Plugin: Kopfwetter nutzt weder Firebase noch Play Services (Voraussetzung für F-Droid).

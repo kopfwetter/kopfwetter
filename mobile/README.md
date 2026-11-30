@@ -56,6 +56,12 @@ Ohne Apple-Konto prüft der manuelle Job `ios-simulator`, ob die App baut.
 
 ## Server-Einstellungen für die App
 
+Die App verbindet sich standardmäßig mit dem Server aus `app.config.json` (`https://kopfwetter.app`). Auf dem
+Startbildschirm lässt sich unter **Server → Ändern** ein eigener Kopfwetter-Server eintragen (nur `https://`, ohne Pfad).
+Die App prüft vor dem Wechsel, ob dort ein Kopfwetter-Server antwortet; beim Wechsel wird sie abgemeldet und vergisst
+die gespeicherten Schlüssel. Damit die App einen selbst betriebenen Server erreicht, müssen dort die App-Ursprünge in
+`NATIVE_ORIGINS` stehen (Standardwert unten).
+
 In der `.env` des Servers (die Standardwerte passen meistens):
 
 ```

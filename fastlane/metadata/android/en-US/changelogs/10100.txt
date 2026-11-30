@@ -1,0 +1,4 @@
+• First release on F-Droid
+• Crisis mode right next to the crisis plan at the top of the app
+• Your own server: choose it on the start screen under "Server"
+• Built without Google libraries

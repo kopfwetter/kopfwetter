@@ -38,6 +38,18 @@
   </header>
   <div class="status" id="status" role="status">Lade …</div>
 
+  <!-- Nur in der App: Server wählen (eigener Kopfwetter-Server statt kopfwetter.app) -->
+  <section class="card narrow server-box" id="server-box" hidden aria-labelledby="serverTitle">
+    <div class="fhead"><h2 id="serverTitle" class="small-h">Server</h2><span class="small" id="server-current"></span>
+      <button class="link" id="server-edit" type="button" aria-expanded="false" aria-controls="server-form">Ändern</button></div>
+    <form class="form" id="server-form" hidden>
+      <p class="small">Du kannst Kopfwetter auf einem eigenen Server betreiben. Trage dessen Adresse ein. Konten und Einträge gehören immer zu einem Server; beim Wechsel wirst du abgemeldet.</p>
+      <label class="fl" for="server-url">Adresse</label>
+      <input id="server-url" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="https://kopfwetter.example.org" required>
+      <div class="actions"><button class="btn primary" id="server-save" type="submit">Verbinden</button><button class="btn" id="server-default" type="button">Standard verwenden</button><span class="msg" id="server-msg" role="alert"></span></div>
+    </form>
+  </section>
+
   <!-- Registrierung -->
   <section class="card narrow" id="view-register" hidden aria-labelledby="regTitle">
     <h2 id="regTitle">Konto erstellen</h2>

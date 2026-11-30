@@ -1,0 +1,4 @@
+• Erste Version bei F-Droid
+• Krisenmodus direkt neben dem Krisenplan oben in der App
+• Eigener Server: auf dem Startbildschirm unter „Server“ einstellbar
+• Ohne Google-Bibliotheken gebaut

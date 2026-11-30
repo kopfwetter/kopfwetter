@@ -225,6 +225,7 @@
   const LANDING = ["register", "login", "recover", "demo"];
   function show(view) {
     const landing = LANDING.includes(view);
+    if (P.native) $("server-box").hidden = !landing;
     $("hero").hidden = !landing; document.body.classList.toggle("landing", landing);
     ["register", "login", "recover", "consent", "lock", "demo", "app"].forEach((v) => { $("view-" + v).hidden = v !== view; });
     $("who-wrap").hidden = view !== "app";
@@ -300,6 +301,54 @@
     if (ok(links && links.app)) { $("app-link").hidden = false; $("app-url").href = links.app; }
   }
 
+  // ---------------------------------------------------------------- Server wählen (nur App)
+  function serverLabel(url) { try { return new URL(url).host; } catch (e) { return url; } }
+  function openServerForm() {
+    $("server-form").hidden = false; $("server-edit").setAttribute("aria-expanded", "true");
+    $("server-url").value = P.apiBase || ""; msg("server-msg", "");
+  }
+  function normServer(raw) {
+    let v = (raw || "").trim().replace(/\/+$/, "");
+    if (v && !/^[a-z]+:\/\//i.test(v)) v = "https://" + v;
+    try { const u = new URL(v); if (u.protocol !== "https:" || (u.pathname !== "/" && u.pathname !== "") || u.search || u.hash) return null; v = u.origin; }
+    catch (e) { return null; }
+    return P.serverPattern.test(v) ? v : null;
+  }
+  async function switchServer(url) {
+    P.setServer(url);
+    authToken = null;
+    try { await P.clearToken(); } catch (e) { /* egal */ }
+    try { await keyDel(); } catch (e) { /* egal */ }
+    location.reload();
+  }
+  if (P.native) {
+    $("server-current").textContent = serverLabel(P.apiBase);
+    $("server-default").hidden = P.apiBase === P.defaultServer;
+    $("server-edit").addEventListener("click", () => {
+      if ($("server-form").hidden) openServerForm();
+      else { $("server-form").hidden = true; $("server-edit").setAttribute("aria-expanded", "false"); }
+    });
+    $("server-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const url = normServer($("server-url").value);
+      if (!url) return msg("server-msg", $t("Bitte eine https-Adresse ohne Pfad eingeben, z. B. https://kopfwetter.example.org"));
+      if (url === P.apiBase && authState) return msg("server-msg", $t("Diesen Server verwendest du bereits."));
+      busy($("server-save"), $t("Prüfe den Server …"), async () => {
+        try {
+          const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 10000);
+          const r = await fetch(url + "/api/auth/state", { credentials: "omit", cache: "no-store", signal: ctl.signal });
+          clearTimeout(tm);
+          const j = r.ok ? await r.json() : null;
+          if (!j || typeof j !== "object" || !("kdf" in j)) throw new Error("no kopfwetter");
+        } catch (e) {
+          return msg("server-msg", $t("Unter dieser Adresse antwortet kein Kopfwetter-Server, oder er erlaubt keine Verbindung aus der App (NATIVE_ORIGINS)."));
+        }
+        await switchServer(url);
+      });
+    });
+    $("server-default").addEventListener("click", () => switchServer(null));
+  }
+
   async function boot() {
     if (!(P.native || window.isSecureContext) || !window.crypto || !crypto.subtle) {
       setStatus($t("Diese Seite braucht HTTPS, damit die Verschlüsselung im Browser funktioniert.")); return;
@@ -308,7 +357,11 @@
       try { authToken = await P.getToken(); } catch (e) { authToken = null; }
       if (P.apiBase) document.querySelectorAll('a[href^="/"]').forEach((a) => { a.href = P.apiBase + a.getAttribute("href"); });
     }
-    try { authState = await api("GET", "/api/auth/state"); } catch (e) { setStatus(e.message); return; }
+    try { authState = await api("GET", "/api/auth/state"); } catch (e) {
+      setStatus(e.message);
+      if (P.native) { $("server-box").hidden = false; openServerForm(); }   // falscher oder nicht erreichbarer Server
+      return;
+    }
     renderLinks(authState.links);
     setStatus("");
     if (authState.demo) {

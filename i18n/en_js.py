@@ -496,6 +496,11 @@ EN = {
 "{0}: kein Fragebogen": "{0}: no questionnaire",
 "{0}: {1} von {2} Punkten, {3}": "{0}: {1} of {2} points, {3}",
 "Ø Stärke (1–3)": "Avg. intensity (1–3)",
+# --- Serverwahl (App)
+"Bitte eine https-Adresse ohne Pfad eingeben, z. B. https://kopfwetter.example.org": "Please enter an https address without a path, e.g. https://kopfwetter.example.org",
+"Diesen Server verwendest du bereits.": "You are already using this server.",
+"Prüfe den Server …": "Checking the server …",
+"Unter dieser Adresse antwortet kein Kopfwetter-Server, oder er erlaubt keine Verbindung aus der App (NATIVE_ORIGINS).": "No Kopfwetter server answers at this address, or it does not allow connections from the app (NATIVE_ORIGINS).",
 "Über Kopfwetter": "About Kopfwetter",
 "Angst morgens": "Morning anxiety",
 "Antrieb morgens": "Morning drive",

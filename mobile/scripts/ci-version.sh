@@ -10,6 +10,15 @@ if [ -n "$CI_COMMIT_TAG" ]; then
   fi
   KW_VERSION_NAME="$MA.$MI.$PA"
   KW_VERSION_CODE=$(( MA * 10000 + MI * 100 + PA ))
+  # Tag und mobile/version.properties müssen übereinstimmen (F-Droid baut aus der Datei)
+  _vf="${CI_PROJECT_DIR:-.}/mobile/version.properties"
+  if [ -f "$_vf" ]; then
+    _fn=$(sed -n 's/^versionName=//p' "$_vf" | tr -d '\r'); _fc=$(sed -n 's/^versionCode=//p' "$_vf" | tr -d '\r')
+    if [ "$_fn" != "$KW_VERSION_NAME" ] || [ "$_fc" != "$KW_VERSION_CODE" ]; then
+      echo "mobile/version.properties ($_fn/$_fc) passt nicht zum Tag $CI_COMMIT_TAG ($KW_VERSION_NAME/$KW_VERSION_CODE)."
+      echo "Releases mit mobile/scripts/release.sh $KW_VERSION_NAME anlegen."; exit 1
+    fi
+  fi
 else
   KW_VERSION_NAME="0.0.0-dev.${CI_COMMIT_SHORT_SHA:-local}"
   KW_VERSION_CODE=1

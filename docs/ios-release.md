@@ -102,8 +102,8 @@ Ein Tag baut Android **und** iOS:
 
 ```bash
 git switch main && git pull
-git tag -a v1.1.0 -m "Kopfwetter 1.1.0"
-git push origin v1.1.0
+sh mobile/scripts/release.sh 1.1.0
+git push && git push origin v1.1.0
 ```
 
 `ios-release` setzt `CFBundleShortVersionString` = `1.1.0` und `CFBundleVersion` = `10100` (gleiche Formel wie bei

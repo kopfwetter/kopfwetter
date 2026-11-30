@@ -265,5 +265,10 @@
 "Wie geht’s gerade?": "How are you right now?",
 "Zurück": "Back",
 "Add-ons": "Add-ons",
-"Kopfwetter bleibt schlicht. Schalte nur ein, was dir hilft. Die Einstellung gilt in der App und im Browser. Ausgeschaltete Add-ons behalten ihre Einträge.": "Kopfwetter stays simple. Turn on only what helps you. The setting applies in the app and in the browser. Add-ons you turn off keep their entries."
+"Kopfwetter bleibt schlicht. Schalte nur ein, was dir hilft. Die Einstellung gilt in der App und im Browser. Ausgeschaltete Add-ons behalten ihre Einträge.": "Kopfwetter stays simple. Turn on only what helps you. The setting applies in the app and in the browser. Add-ons you turn off keep their entries.",
+"Server": "Server",
+"Du kannst Kopfwetter auf einem eigenen Server betreiben. Trage dessen Adresse ein. Konten und Einträge gehören immer zu einem Server; beim Wechsel wirst du abgemeldet.": "You can run Kopfwetter on your own server. Enter its address. Accounts and entries always belong to one server; switching signs you out.",
+"Adresse": "Address",
+"Verbinden": "Connect",
+"Standard verwenden": "Use default"
 }

@@ -24,7 +24,14 @@ import { installIfMissing } from "./subtle-polyfill.js";
 const usingPolyfill = installIfMissing();
 
 const TOKEN_KEY = "session-token";
+const SERVER_KEY = "kw-server";
 const native = Capacitor.isNativePlatform();
+
+// Server: Standard aus app.config.json, in der App änderbar (eigener Kopfwetter-Server). Nur https-Ursprung ohne Pfad.
+const ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
+function storedServer() {
+  try { const s = localStorage.getItem(SERVER_KEY); return s && ORIGIN_RE.test(s) ? s : null; } catch (e) { return null; }
+}
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -38,7 +45,15 @@ function blobToBase64(blob) {
 window.KopfwetterPlatform = {
   native,
   usingPolyfill,
-  apiBase: __API_BASE__,
+  apiBase: storedServer() || __API_BASE__,
+  defaultServer: __API_BASE__,
+  serverPattern: ORIGIN_RE,
+  // Neuer Server: wird beim nächsten Start verwendet. Anmeldung und gespeicherte Schlüssel gehören zum alten Server
+  // und werden vom Aufrufer gelöscht.
+  setServer(url) {
+    if (url && !ORIGIN_RE.test(url)) throw new Error("bad server");
+    try { if (!url || url === __API_BASE__) localStorage.removeItem(SERVER_KEY); else localStorage.setItem(SERVER_KEY, url); } catch (e) { /* egal */ }
+  },
   // Token im Keychain (iOS) bzw. Android Keystore, nicht im WebView-Speicher
   async getToken() { return native ? await SecureStorage.getItem(TOKEN_KEY) : null; },
   async setToken(t) { if (native) await SecureStorage.setItem(TOKEN_KEY, t); },
