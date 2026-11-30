@@ -22,8 +22,8 @@ Builds:
     sudo:
       - apt-get update
       - apt-get install -y curl xz-utils
-      - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/vNODE_VERSION/node-vNODE_VERSION-linux-x64.tar.xz
-      - echo "NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c -
+      - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz
+      - echo "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8  /tmp/node.tar.xz" | sha256sum -c -
       - tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
     gradle:
       - yes
