@@ -28,19 +28,26 @@ crypto-vectors:
 # Version: Tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203 (mobile/scripts/ci-version.sh).
 .android:
   stage: build
-  image: node:22-bookworm
+  # Gleiche Umgebung wie F-Droids Bauserver (Debian trixie, Debian-OpenJDK 21, identisches Node-Archiv),
+  # damit die Release-APK bytegleich nachgebaut werden kann (Reproducible Builds, docs/fdroid.md).
+  image: debian:trixie
   variables:
     ANDROID_HOME: $CI_PROJECT_DIR/.android-sdk
     ANDROID_USER_HOME: $CI_PROJECT_DIR/.android-user
     GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
-    JAVA_HOME: /opt/jdk
+    JAVA_HOME: /usr/lib/jvm/java-21-openjdk-amd64
+    # muss mit sudo: in metadata/app.kopfwetter.yml bei F-Droid übereinstimmen
+    NODE_VERSION: "22.23.5"
+    NODE_SHA256: "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8"
   cache:
-    key: android-v1
+    key: android-v2
     paths: [.android-sdk/, .gradle-home/caches/, .gradle-home/wrapper/]
   before_script:
     - . mobile/scripts/ci-version.sh
-    - apt-get update -qq && apt-get install -y -qq unzip > /dev/null
-    - mkdir -p /opt/jdk && curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse" | tar -xz -C /opt/jdk --strip-components=1
+    - apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless curl unzip xz-utils git ca-certificates > /dev/null
+    - curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz"
+    - echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c -
+    - tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 && node -v && java -version
     - export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
     - |
       if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -87,7 +94,8 @@ android-release:
       dotenv: release.env
     expire_in: never
 
-# Legt unter Deploy → Releases eine Seite mit Download-Links an.
+# Legt unter Deploy → Releases eine Seite mit Download-Links an. Feste Adresse für F-Droid (Reproducible Builds):
+# $CI_PROJECT_URL/-/releases/vX.Y.Z/downloads/kopfwetter-X.Y.Z.apk
 android-gitlab-release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
@@ -104,12 +112,15 @@ android-gitlab-release:
       links:
         - name: kopfwetter-$KW_VERSION_NAME.apk
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.apk
+          direct_asset_path: /kopfwetter-$KW_VERSION_NAME.apk
           link_type: package
         - name: kopfwetter-$KW_VERSION_NAME.aab
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.aab
+          direct_asset_path: /kopfwetter-$KW_VERSION_NAME.aab
           link_type: package
         - name: kopfwetter-$KW_VERSION_NAME.sha256
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.sha256
+          direct_asset_path: /kopfwetter-$KW_VERSION_NAME.sha256
           link_type: other
 
 # ---------------------------------------------------------------- iOS

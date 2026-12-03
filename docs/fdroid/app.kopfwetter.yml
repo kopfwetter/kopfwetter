@@ -1,5 +1,3 @@
-# Vorlage für fdroiddata: Datei metadata/app.kopfwetter.yml im Fork von https://gitlab.com/fdroid/fdroiddata
-# Vor dem Einreichen NODE_VERSION und NODE_SHA256 ersetzen (siehe docs/fdroid.md, Schritt 3).
 Categories:
   - Sports & Health
 License: AGPL-3.0-or-later
@@ -13,17 +11,19 @@ AutoName: Kopfwetter
 
 RepoType: git
 Repo: https://gitlab.com/kopfwetter/kopfwetter.git
+Binaries: https://gitlab.com/kopfwetter/kopfwetter/-/releases/v%v/downloads/kopfwetter-%v.apk
 
 Builds:
-  - versionName: 1.1.0
-    versionCode: 10100
-    commit: v1.1.0
+  - versionName: 1.1.1
+    versionCode: 10101
+    commit: FULL_COMMIT_HASH
     subdir: mobile/android/app
     sudo:
       - apt-get update
       - apt-get install -y curl xz-utils
       - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz
-      - echo "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8  /tmp/node.tar.xz" | sha256sum -c -
+      - echo "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8  /tmp/node.tar.xz"
+        | sha256sum -c -
       - tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
     gradle:
       - yes
@@ -33,8 +33,11 @@ Builds:
       - npm run build
       - npx cap sync android
 
+AllowedAPKSigningKeys: SIGNING_KEY_SHA256
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-UpdateCheckData: mobile/version.properties|versionCode=(\d+)|mobile/version.properties|versionName=(\S+)
-CurrentVersion: 1.1.0
-CurrentVersionCode: 10100
+UpdateCheckData: 
+  mobile/version.properties|versionCode=(\d+)|mobile/version.properties|versionName=(\S+)
+CurrentVersion: 1.1.1
+CurrentVersionCode: 10101

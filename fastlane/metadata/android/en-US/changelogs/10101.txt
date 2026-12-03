@@ -1,0 +1,4 @@
+• First release on F-Droid, built reproducibly: the same APK as on the GitLab release page
+• Crisis mode right next to the crisis plan at the top of the app
+• Your own server: choose it on the start screen under "Server"
+• Built without Google libraries

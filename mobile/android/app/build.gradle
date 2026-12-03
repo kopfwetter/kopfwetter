@@ -37,11 +37,18 @@ android {
             }
         }
     }
+    // Reproducible Builds (F-Droid baut dieselbe APK nach und übernimmt deine Signatur):
+    // keine verschlüsselten Abhängigkeitsdaten im APK, keine Git-Infos im APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
     buildTypes {
         release {
             if (System.getenv("KW_KEYSTORE_FILE")) {
                 signingConfig signingConfigs.release
             }
+            vcsInfo.include = false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -69,3 +76,8 @@ dependencies {
 apply from: 'capacitor.build.gradle'
 
 // Kein Google-Services-Plugin: Kopfwetter nutzt weder Firebase noch Play Services (Voraussetzung für F-Droid).
+
+// Reproducible Builds: Baseline-Profile (assets/dexopt) sind nicht in jeder Umgebung bytegleich, daher aus.
+tasks.whenTaskAdded { task ->
+    if (task.name.contains("ArtProfile")) { task.enabled = false }
+}

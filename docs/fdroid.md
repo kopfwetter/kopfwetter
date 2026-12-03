@@ -1,7 +1,8 @@
 # Kopfwetter bei F-Droid veröffentlichen
 
-F-Droid baut die App selbst aus dem Quellcode und signiert sie mit einem eigenen Schlüssel. Du lieferst keine APK,
-sondern eine Bauanleitung (`metadata/app.kopfwetter.yml`) im Repository
+F-Droid baut die App selbst aus dem Quellcode. Weil Kopfwetter **reproduzierbar** gebaut wird, vergleicht F-Droid seinen
+Bau mit der signierten APK von deiner GitLab-Release-Seite und veröffentlicht bei Gleichheit **deine** Signatur. So können
+Nutzer zwischen F-Droid und der GitLab-APK wechseln. Du lieferst trotzdem keine APK ein, sondern eine Bauanleitung (`metadata/app.kopfwetter.yml`) im Repository
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata). Beschreibung, Screenshots und Änderungsnotizen liest F-Droid aus
 diesem Repository (`fastlane/metadata/android/`).
 
@@ -13,6 +14,9 @@ diesem Repository (`fastlane/metadata/android/`).
 | Server in der App wählbar, damit kein Anti-Feature *TetheredNet* | Startbildschirm → *Server* → *Ändern* |
 | Version im Quellcode lesbar (F-Droid kennt die GitLab-Variablen nicht) | `mobile/version.properties`, gesetzt von `mobile/scripts/release.sh` |
 | Titel, Kurz- und Langbeschreibung, Icon, sechs Screenshots, Änderungsnotizen (Deutsch, Englisch) | `fastlane/metadata/android/de-DE/`, `en-US/` |
+| Gleiche Bauumgebung wie F-Droid (Debian trixie, Debian-OpenJDK 21, identisches Node-Archiv) | `.gitlab-ci.yml`, Vorlage `.android` |
+| APK ohne verschlüsselte Abhängigkeitsdaten, Git-Infos und Baseline-Profile (sonst nicht bytegleich) | `mobile/android/app/build.gradle` |
+| Feste Download-Adresse je Version: `…/-/releases/vX.Y.Z/downloads/kopfwetter-X.Y.Z.apk` | Job `android-gitlab-release` |
 | Vorlage der Bauanleitung | `docs/fdroid/app.kopfwetter.yml` |
 
 ## 1. Version mit allen Änderungen veröffentlichen
@@ -21,10 +25,10 @@ F-Droid baut einen bestimmten Tag. Der muss die oben genannten Änderungen entha
 
 ```bash
 git switch main && git pull
-git add -A && git commit -m "F-Droid: ohne Google-Services, Serverwahl, Versionsdatei, Store-Texte"
+git add -A && git commit -m "F-Droid: Reproducible Builds"
 git push
-sh mobile/scripts/release.sh 1.1.0
-git push && git push origin v1.1.0
+sh mobile/scripts/release.sh 1.1.1
+git push && git push origin v1.1.1
 ```
 
 Die Pipeline baut daraus wie gewohnt APK, AAB und die iOS-Version. Das ist unabhängig von F-Droid.
@@ -49,7 +53,48 @@ curl -fsSL https://nodejs.org/dist/v$V/SHASUMS256.txt | grep "linux-x64.tar.xz"
 In `docs/fdroid/app.kopfwetter.yml` `NODE_VERSION` (zweimal) durch die Version und `NODE_SHA256` durch die Prüfsumme
 ersetzen.
 
+Außerdem verlangt F-Droid im Feld `commit` den vollständigen Commit-Hash statt des Tags:
+
+```bash
+git rev-list -n 1 v1.1.1
+```
+
+Die Ausgabe (40 Zeichen) statt `FULL_COMMIT_HASH` eintragen. Bei automatischen Updates trägt F-Droid den Hash selbst ein.
+
+### Signatur-Fingerabdruck eintragen
+
+`AllowedAPKSigningKeys` ist der SHA-256-Fingerabdruck deines Signaturzertifikats, klein geschrieben und ohne
+Doppelpunkte:
+
+```bash
+keytool -list -v -keystore ~/Sicher/kopfwetter/kopfwetter-release.jks -alias kopfwetter \
+  | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f'
+```
+
+Die Ausgabe (64 Zeichen) statt `SIGNING_KEY_SHA256` eintragen. Der Fingerabdruck ist öffentlich und kein Geheimnis.
+
+### Reproducible Builds vorab testen
+
+Die Pipeline deines `fdroiddata`-Forks baut auch ohne Merge Request: Datei im Fork committen und die Pipeline des
+Branches ansehen. Im Job `fdroid build` steht am Ende, ob die APK mit der von der Release-Seite übereinstimmt
+(`… is identical` / `verified`). Unterscheiden sie sich, listet das Log die abweichenden Dateien im APK – dieses Log
+brauche ich dann.
+
+Häufige Ursachen für Abweichungen und was hier schon dagegen getan ist:
+
+| Ursache | Gegenmaßnahme |
+|---|---|
+| anderes JDK oder andere Node-Version | CI nutzt Debian trixie mit Debian-OpenJDK 21 und dasselbe Node-Archiv wie das Rezept. Neue Node-Version → in `.gitlab-ci.yml` **und** im Rezept ändern. |
+| verschlüsselte Abhängigkeitsdaten von Google im APK | `dependenciesInfo.includeInApk = false` |
+| Git-Informationen im APK | `vcsInfo.include = false` |
+| Baseline-Profile | Tasks `*ArtProfile*` abgeschaltet |
+| Debian-Sicherheitsupdate des JDK zwischen deinem und F-Droids Bau | selten relevant; dann neue Patch-Version veröffentlichen |
+
 ## 4. Merge Request bei fdroiddata
+
+**Wann:** F-Droid nimmt nur Apps auf, die seit mehr als drei Monaten gepflegt werden (der erste Antrag wurde deshalb
+geschlossen). Erst einreichen, wenn das Repository und die ersten Releases deutlich älter als drei Monate sind, und im
+Merge Request auf den geschlossenen ersten Antrag verweisen.
 
 1. Auf GitLab [fdroid/fdroiddata](https://gitlab.com/fdroid/fdroiddata) öffnen und **Fork** klicken (in deinen
    persönlichen Namespace).
@@ -94,10 +139,11 @@ fastlane/metadata/android/en-US/changelogs/10200.txt
 höchstens 500 Zeichen, dann wie gewohnt `sh mobile/scripts/release.sh 1.2.0`. Bis eine neue Version bei F-Droid
 erscheint, vergehen meist einige Tage.
 
-**Signatur:** F-Droid signiert mit eigenem Schlüssel. Wer Kopfwetter aus F-Droid installiert hat, bekommt Updates nur
-von dort; eine APK aus GitLab oder Google Play lässt sich nicht darüber installieren (und umgekehrt). Später kann man
-auf *reproduzierbare Builds* umstellen, dann veröffentlicht F-Droid die APK mit deiner Signatur – das ist ein eigener,
-aufwendigerer Schritt.
+**Signatur:** F-Droid veröffentlicht nur, wenn sein Bau mit deiner signierten APK übereinstimmt, und verteilt dann deine
+Signatur. Wer Kopfwetter aus F-Droid installiert hat, kann deshalb auch Updates von der GitLab-Release-Seite installieren
+und umgekehrt. Google Play ist davon ausgenommen (Play App Signing signiert mit Googles Schlüssel). Weicht ein Bau ab,
+erscheint die Version bei F-Droid nicht, bis der Unterschied behoben ist. Release-Seiten und ihre APKs deshalb nie
+löschen.
 
 ## Screenshots erneuern
 
