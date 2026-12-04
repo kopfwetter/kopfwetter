@@ -1,30 +1,24 @@
 Kopfwetter ist ein schlichtes Stimmungstagebuch, das nur du lesen kannst. Morgens kurz einchecken, abends auf den Tag zurückschauen – alles Weitere schaltest du bei Bedarf als Add-on dazu.
 
-<b>Ein Tag mit Kopfwetter</b>
-<ul>
-<li><b>Morgens:</b> Stimmung, Angst und Antrieb antippen, dazu das Eine, das heute zählt. Dauert eine halbe Minute.</li>
-<li><b>Tagsüber:</b> mit dem Add-on Gefühle ein Gefühl antippen, Stärke wählen, Auslöser notieren. Es wird mit Uhrzeit gespeichert.</li>
-<li><b>Abends:</b> noch einmal Stimmung, Angst und Antrieb, dazu was du gemacht hast und ob das Vorhaben geklappt hat.</li>
-</ul>
+Ein Tag mit Kopfwetter
+• Morgens: Stimmung, Angst und Antrieb antippen, dazu das Eine, das heute zählt. Dauert eine halbe Minute.
+• Tagsüber: mit dem Add-on Gefühle ein Gefühl antippen, Stärke wählen, Auslöser notieren. Es wird mit Uhrzeit gespeichert.
+• Abends: noch einmal Stimmung, Angst und Antrieb, dazu was du gemacht hast und ob das Vorhaben geklappt hat.
 
-<b>Funktionen</b>
-<ul>
-<li>Tagesübersicht in zeitlicher Reihenfolge und Verlauf der letzten 30 Tage</li>
-<li>Krisenplan nach dem Safety Plan von Stanley und Brown: Warnzeichen, was hilft, wen du anrufen kannst</li>
-<li>Krisenmodus für schwere Phasen: nur noch Hilfe, eine Frage zum Befinden und kleine Schritte</li>
-<li>Add-ons, die du einzeln einschaltest: Gefühle, Fragebögen (PHQ-9, GAD-7), Tabletten, Muster, Therapie mit PDF-Bericht</li>
-<li>Export als CSV und JSON, die ganze App auf Deutsch und Englisch</li>
-</ul>
+Funktionen
+• Tagesübersicht in zeitlicher Reihenfolge und Verlauf der letzten 30 Tage
+• Krisenplan nach dem Safety Plan von Stanley und Brown: Warnzeichen, was hilft, wen du anrufen kannst
+• Krisenmodus für schwere Phasen: nur noch Hilfe, eine Frage zum Befinden und kleine Schritte
+• Add-ons, die du einzeln einschaltest: Gefühle, Fragebögen (PHQ-9, GAD-7), Tabletten, Muster, Therapie mit PDF-Bericht
+• Export als CSV und JSON, die ganze App auf Deutsch und Englisch
 
-<b>Datenschutz</b>
-<ul>
-<li>Ende-zu-Ende-verschlüsselt: Einträge werden auf dem Gerät mit AES-256-GCM verschlüsselt; der Schlüssel ist durch dein Passwort geschützt (Argon2id). Der Server sieht weder Inhalt noch Datum oder Art eines Eintrags.</li>
-<li>Anmeldung mit Passwort und Zwei-Faktor-Code aus einer Authenticator-App</li>
-<li>Keine Werbung, kein Tracking, keine Analyse-Dienste</li>
-<li>Freie Software unter AGPL-3.0</li>
-</ul>
+Datenschutz
+• Ende-zu-Ende-verschlüsselt: Einträge werden auf dem Gerät mit AES-256-GCM verschlüsselt; der Schlüssel ist durch dein Passwort geschützt (Argon2id). Der Server sieht weder Inhalt noch Datum oder Art eines Eintrags.
+• Anmeldung mit Passwort und Zwei-Faktor-Code aus einer Authenticator-App
+• Keine Werbung, kein Tracking, keine Analyse-Dienste
+• Freie Software unter AGPL-3.0
 
-<b>Server</b>
+Server
 Kopfwetter braucht ein Konto auf einem Kopfwetter-Server. Standard ist kopfwetter.app; auf dem Startbildschirm lässt sich unter „Server“ auch ein selbst betriebener Server eintragen. Den Server-Code und eine Anleitung zum Selbstbetrieb findest du im Quellcode-Repository.
 
 Kopfwetter ist kein Medizinprodukt. Es stellt keine Diagnosen und ersetzt keine Behandlung.

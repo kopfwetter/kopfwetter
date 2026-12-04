@@ -1,30 +1,24 @@
 Kopfwetter is a simple mood diary that only you can read. Check in briefly in the morning, look back in the evening – and add everything else as an add-on when you need it.
 
-<b>A day with Kopfwetter</b>
-<ul>
-<li><b>Morning:</b> tap your mood, anxiety and drive, plus the one thing that matters today. Takes half a minute.</li>
-<li><b>During the day:</b> with the Feelings add-on, tap a feeling, choose how strong it is, note the trigger. It is saved with the time.</li>
-<li><b>Evening:</b> mood, anxiety and drive once more, plus what you did and whether your intention worked out.</li>
-</ul>
+A day with Kopfwetter
+• Morning: tap your mood, anxiety and drive, plus the one thing that matters today. Takes half a minute.
+• During the day: with the Feelings add-on, tap a feeling, choose how strong it is, note the trigger. It is saved with the time.
+• Evening: mood, anxiety and drive once more, plus what you did and whether your intention worked out.
 
-<b>Features</b>
-<ul>
-<li>Day overview in order of time and a history of the last 30 days</li>
-<li>Crisis plan based on the Safety Plan by Stanley and Brown: warning signs, what helps, whom you can call</li>
-<li>Crisis mode for hard times: only help, one question about how you are and small steps</li>
-<li>Add-ons you switch on one by one: feelings, questionnaires (PHQ-9, GAD-7), medication, patterns, therapy with a PDF report</li>
-<li>Export as CSV and JSON, the whole app in German and English</li>
-</ul>
+Features
+• Day overview in order of time and a history of the last 30 days
+• Crisis plan based on the Safety Plan by Stanley and Brown: warning signs, what helps, whom you can call
+• Crisis mode for hard times: only help, one question about how you are and small steps
+• Add-ons you switch on one by one: feelings, questionnaires (PHQ-9, GAD-7), medication, patterns, therapy with a PDF report
+• Export as CSV and JSON, the whole app in German and English
 
-<b>Privacy</b>
-<ul>
-<li>End-to-end encrypted: entries are encrypted on your device with AES-256-GCM; the key is protected by your password (Argon2id). The server sees neither the content nor the date or type of an entry.</li>
-<li>Sign-in with password and a two-factor code from an authenticator app</li>
-<li>No ads, no tracking, no analytics</li>
-<li>Free software under AGPL-3.0</li>
-</ul>
+Privacy
+• End-to-end encrypted: entries are encrypted on your device with AES-256-GCM; the key is protected by your password (Argon2id). The server sees neither the content nor the date or type of an entry.
+• Sign-in with password and a two-factor code from an authenticator app
+• No ads, no tracking, no analytics
+• Free software under AGPL-3.0
 
-<b>Server</b>
+Server
 Kopfwetter needs an account on a Kopfwetter server. The default is kopfwetter.app; on the start screen, under "Server", you can enter a server you run yourself. The server code and instructions for self-hosting are in the source code repository.
 
 Kopfwetter is not a medical device. It does not diagnose and does not replace treatment.

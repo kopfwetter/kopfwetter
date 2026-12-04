@@ -164,18 +164,7 @@ Ist die Version schon bei Google Play oder F-Droid, nimm stattdessen die nächst
 
 ## 5. Google Play
 
-1. Entwicklerkonto in der Play Console anlegen (einmalige Gebühr, Identitätsprüfung). Neue private Konten müssen vor der
-   Veröffentlichung einen geschlossenen Test mit mehreren Testerinnen und Testern über einige Wochen durchführen –
-   aktuelle Bedingungen in der Play Console nachlesen.
-2. App anlegen, Paketname ist `app.kopfwetter` (steht fest, sobald die erste Datei hochgeladen ist).
-3. **Play App Signing** aktiviert lassen (Standard): Dein Schlüssel ist dann der *Upload-Schlüssel*, Google signiert für
-   die Nutzer. Geht dein Schlüssel verloren, kann der Upload-Schlüssel über den Play-Support zurückgesetzt werden –
-   das gilt aber nicht für APKs, die du direkt oder über andere Stores verteilst.
-4. **Testen → Interner Test → Neuer Release:** `kopfwetter-X.Y.Z.aab` hochladen (nicht die APK).
-5. Store-Eintrag, Datenschutz-URL `https://kopfwetter.app/datenschutz`, Datensicherheit-Formular (Gesundheitsdaten,
-   Ende-zu-Ende-verschlüsselt, Konto löschbar), Zugangsdaten für das Review – siehe *In die Stores bringen* in
-   `mobile/README.md`.
-6. Jedes Update: neuer Tag → neue AAB → neuer Release im passenden Track.
+Konto, Store-Eintrag, Pflichtangaben, Testphase und automatischer Upload: [play-store.md](play-store.md).
 
 ## 6. Direkt verteilen (ohne Store)
 

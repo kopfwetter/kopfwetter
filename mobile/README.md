@@ -43,7 +43,7 @@ Nach jeder Änderung an der Weboberfläche (`../static`) genügt `npm run sync` 
 
 Die Android-App wird in der GitLab-Pipeline gebaut, lokal ist kein Android Studio nötig. Die vollständige Anleitung –
 Signaturschlüssel, CI/CD-Variablen, Debug- und Release-Builds, Versionsnummern aus dem Tag, Google Play, Fehlersuche –
-steht in [`docs/android-release.md`](../docs/android-release.md).
+steht in [`docs/android-release.md`](../docs/android-release.md), Google Play in [`docs/play-store.md`](../docs/play-store.md), F-Droid in [`docs/fdroid.md`](../docs/fdroid.md).
 
 Kurz: Debug-APK über den manuellen Job `android-debug`; Release mit `git tag -a v1.2.3 -m "…" && git push origin v1.2.3`
 (ergibt versionName `1.2.3`, versionCode `10203`).
