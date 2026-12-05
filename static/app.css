@@ -4,7 +4,7 @@
 :root {
   --bg: #eef1f5; --surface: #ffffff; --ink: #1d2733; --muted: #5b6878; --line: #d5dbe3;
   --accent: #3f5e8c; --accent-ink: #ffffff; --mood: #3f5e8c; --drive: #4f8a6e; --anx: #b0566a;
-  --soft: #e3e9f1; --danger: #a33b4f;
+  --soft: #e3e9f1; --danger: #a33b4f; --extra: #c9711f;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -14,7 +14,7 @@
   :root {
     --bg: #151a21; --surface: #1d242d; --ink: #e5eaf0; --muted: #9aa6b4; --line: #2f3946;
     --accent: #8fa9d6; --accent-ink: #12171d; --mood: #8fa9d6; --drive: #7fbf9f; --anx: #e08c9e;
-    --soft: #26303b; --danger: #e08c9e; color-scheme: dark;
+    --soft: #26303b; --danger: #e08c9e; --extra: #e39a45; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -96,12 +96,42 @@ svg.chart circle { stroke: none; }
 
 .hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .hist li + li { border-top: 1px solid var(--line); }
-.hist button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 7.2em 1fr; gap: 4px 12px; padding: 12px 4px; width: 100%; }
-.hist button:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
-.hd { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .92rem; }
-.hv { display: flex; gap: 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; font-size: .92rem; min-width: 0; }
-.hv b { color: var(--c); }
-.hn { grid-column: 2; color: var(--muted); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* Spalten: Tag | Stimmung | Angst | Antrieb | Gefühle | Tabletten */
+.hist .hrow { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 4px; width: 100%; border-radius: 6px; }
+.hist .hrow, .hist .hhead { display: grid; grid-template-columns: 6.4em 4.6em 4.6em 4.6em minmax(0, 1fr) 4.4em; gap: 4px 8px; align-items: center; }
+.hist:not(.with-meds) .hrow, .hist:not(.with-meds) .hhead { grid-template-columns: 6.4em 4.6em 4.6em 4.6em minmax(0, 1fr); }
+.hist:not(.with-meds) .hm { display: none; }
+.hist .hhead { padding: 0 4px 6px; font-size: .78rem; color: var(--muted); }
+.hist .hhead .hm { font-size: inherit; }
+.hist .hhead .k-mood, .hist .hhead .k-anx, .hist .hhead .k-drive { color: var(--c); font-weight: 600; }
+.hist .hrow:hover { background: var(--soft); }
+.hist .hrow:focus-visible { outline: 2px solid var(--accent); }
+.hist .hrow[aria-expanded="true"] { background: var(--soft); }
+.hd { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.hnote { color: var(--muted); }
+.hval { font-variant-numeric: tabular-nums; font-size: .95rem; white-space: nowrap; }
+.hval b { color: var(--c); font-size: 1.05rem; }
+.hval small { color: var(--muted); font-size: .8rem; }
+.hval.none b { color: var(--muted); font-weight: 400; }
+.hf { font-size: .88rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf .f.lvl-3 { font-weight: 700; } .hf .f.lvl-1 { color: var(--muted); }
+.hf .f.good { color: var(--drive); }
+.hf .more { color: var(--muted); }
+.hm { display: flex; gap: 4px; justify-content: flex-end; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.hm .ms { color: var(--muted); }
+.hm .ms.m-full { color: var(--drive); font-weight: 700; }
+.hm .ms.m-miss { color: var(--danger); }
+.hm .xtra { background: var(--extra); color: #fff; border-radius: 999px; padding: 0 6px; font-weight: 700; font-size: .78rem; }
+.hdetail { padding: 4px 4px 14px 6.4em; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.hdetail .timeline { width: 100%; }
+@media (max-width: 600px) {
+  .hist .hrow, .hist .hhead, .hist:not(.with-meds) .hrow, .hist:not(.with-meds) .hhead { grid-template-columns: 5.4em repeat(3, minmax(0, 1fr)) auto; column-gap: 4px; }
+  .hist .hhead .hf { display: none; }
+  .hist .hhead { font-size: .7rem; } .hist .hhead span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist .hrow .hf { grid-column: 2 / -1; grid-row: 2; }
+  .hist .hrow .hm { grid-column: 5; grid-row: 1; }
+  .hdetail { padding-left: 4px; }
+}
 details summary { cursor: pointer; font-weight: 700; }
 details[open] summary { margin-bottom: 12px; }
 footer { font-size: .85rem; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
@@ -279,6 +309,18 @@ svg.heat rect { stroke: none; rx: 2px; }
 svg.heat .h0 { fill: var(--h0); } svg.heat .h1 { fill: var(--h1); } svg.heat .h2 { fill: var(--h2); }
 svg.heat .h3 { fill: var(--h3); } svg.heat .h4 { fill: var(--h4); } svg.heat .h5 { fill: var(--h5); }
 svg.heat text { fill: var(--muted); font: 10px var(--font-body); }
+svg.heat g.pick { cursor: pointer; } svg.heat g.pick:hover rect { stroke: var(--ink); stroke-width: 1; }
+svg.heat .m-none, svg.heat .m-open { fill: var(--h0); }
+svg.heat .m-full { fill: var(--drive); }
+svg.heat .m-part { fill: color-mix(in srgb, var(--drive) 45%, var(--h0)); }
+svg.heat .m-miss { fill: var(--h0); stroke: var(--muted); stroke-width: 1; }
+svg.heat circle.mark { fill: var(--extra); stroke: var(--surface); stroke-width: 1; }
+.heat-legend .m-full { background: var(--drive); } .heat-legend .m-part { background: color-mix(in srgb, var(--drive) 45%, var(--h0)); }
+.heat-legend .m-miss { background: var(--h0); box-shadow: inset 0 0 0 1px var(--muted); } .heat-legend .m-none { background: var(--h0); }
+.heat-legend .m-extra { background: var(--extra); border-radius: 50%; }
+.heat-legend i + span { margin-right: 8px; }
+.tl-dose.extra .tl-b { border-left-color: var(--extra); border-left-style: solid; }
+.tl-dose.extra .tl-b b { color: var(--extra); }
 .heat-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
 .heat-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .heat-legend .h0 { background: var(--h0); margin-left: 12px; } .heat-legend .h1 { background: var(--h1); } .heat-legend .h2 { background: var(--h2); }

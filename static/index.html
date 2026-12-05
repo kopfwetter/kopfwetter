@@ -463,7 +463,9 @@
       </section>
       <section class="card" aria-labelledby="histTitle">
         <h2 id="histTitle">Verlauf</h2>
+        <p class="small">Tippe auf einen Tag, um Check-in, Gefühle, Tabletten und Check-out mit Uhrzeit zu sehen.</p>
         <ul class="hist" id="hist"></ul>
+        <button class="btn quiet wide" id="hist-more" type="button" hidden>Ältere Tage anzeigen</button>
         <p class="empty" id="histEmpty">Noch keine Einträge. Wähle oben deine Werte für heute und speichere den ersten Eintrag.</p>
       </section>
       <section class="card" id="patterns-card" data-addon="patterns" aria-labelledby="patTitle">
@@ -524,6 +526,13 @@
         <div class="actions" id="med-actions">
           <button class="btn" id="intake-other" type="button">Andere Einnahme eintragen</button>
           <span class="msg" id="med-msg" role="status"></span>
+        </div>
+
+        <div class="stack" id="med-heat-block" hidden>
+          <h3 class="sub3">Einnahmen im letzten Jahr</h3>
+          <div class="chartbox" id="med-heat"></div>
+          <div class="heat-legend" aria-hidden="true"><i class="m-full"></i><span>alle geplanten</span><i class="m-part"></i><span>teilweise</span><i class="m-miss"></i><span>nicht eingetragen</span><i class="m-none"></i><span>nichts geplant</span><i class="m-extra"></i><span>zusätzliche Einnahme</span></div>
+          <p class="small" id="med-heat-stat"></p>
         </div>
 
         <details id="med-manage">

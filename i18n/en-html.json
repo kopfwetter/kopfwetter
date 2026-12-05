@@ -270,5 +270,13 @@
 "Du kannst Kopfwetter auf einem eigenen Server betreiben. Trage dessen Adresse ein. Konten und Einträge gehören immer zu einem Server; beim Wechsel wirst du abgemeldet.": "You can run Kopfwetter on your own server. Enter its address. Accounts and entries always belong to one server; switching signs you out.",
 "Adresse": "Address",
 "Verbinden": "Connect",
-"Standard verwenden": "Use default"
+"Standard verwenden": "Use default",
+"Tippe auf einen Tag, um Check-in, Gefühle, Tabletten und Check-out mit Uhrzeit zu sehen.": "Tap a day to see check-in, feelings, medication and check-out with their times.",
+"Ältere Tage anzeigen": "Show older days",
+"Einnahmen im letzten Jahr": "Intake over the last year",
+"alle geplanten": "all planned",
+"teilweise": "partly",
+"nicht eingetragen": "not logged",
+"nichts geplant": "nothing planned",
+"zusätzliche Einnahme": "extra intake"
 }

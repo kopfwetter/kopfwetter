@@ -623,8 +623,13 @@
         safe: [$t("Medikamente bei jemand anderem aufbewahren lassen")], reasons: [$t("Meine Katze"), $t("Die Radtour im Sommer")] } },
       { id: "sess-" + hex(5), data: { kind: "sess", text: $t("Schlaf ansprechen: seit zwei Wochen Einschlafprobleme"), created: new Date().toISOString(), done: false, doneAt: null } },
     ];
-    for (let off = 7; off >= 1; off--) if (off !== 4)
+    for (let off = 28; off >= 1; off--) if (![4, 11, 19].includes(off))
       items.push({ id: `dose-${day(off)}-${hex(5)}`, data: { kind: "dose", medId, name: $t("Beispielmedikament"), dose: $t("1 Tablette"), date: day(off), time: "08:" + pad(Math.floor(rand() * 40)), note: "", at: new Date().toISOString() } });
+    // Bedarfsmedikament: jede Einnahme zählt als zusätzlich
+    const prnId = "med-" + hex(5);
+    items.push({ id: prnId, data: { kind: "med", name: $t("Bedarfsmedikament"), dose: $t("1 Tablette"), times: [], archived: false, created: day(28) } });
+    [[2, "21:15"], [9, "22:40"], [16, "20:05"]].forEach(([off, time]) =>
+      items.push({ id: `dose-${day(off)}-${hex(5)}`, data: { kind: "dose", medId: prnId, name: $t("Bedarfsmedikament"), dose: $t("1 Tablette"), date: day(off), time, note: $t("Unruhe am Abend"), at: new Date().toISOString() } }));
     items.push(...feels, { id: "prefs", data: { kind: "prefs", addons: { feel: true, tests: true, meds: true, patterns: true, therapy: true } } });
     return { format: EXPORT_FORMAT, version: 1, entries,
       assessments: [test("phq9", 21, [2, 2, 1, 2, 1, 1, 2, 1, 0]), test("gad7", 14, [2, 1, 2, 1, 1, 1, 1]), test("phq9", 3, [1, 1, 1, 1, 1, 0, 1, 1, 0])], items };
@@ -982,29 +987,85 @@
   }
 
   // ---------------------------------------------------------------- Historie
+  // Verlauf: eine kompakte Zeile pro Tag (Werte, Gefühle, Tabletten), aufklappbar zur Zeitleiste des Tages.
+  let histLimit = 60;
+  const histOpen = new Set();
+  function histDays() {
+    const days = new Set(entries.keys());
+    items.forEach((i) => { if ((i.kind === "feel" && addonOn("feel")) || (i.kind === "dose" && addonOn("meds"))) days.add(i.date); });
+    return [...days].filter(Boolean).sort().reverse();
+  }
+  function histVal(e, key) {
+    const pm = e && num5(e[key]) ? e[key] : null, am = e && e.am && e.am.v === 2 && num5(e.am[key]) ? e.am[key] : null;
+    const box = el("span", "hval");
+    if (am != null && pm != null && am !== pm) { box.append(el("small", null, am + "→"), el("b", null, String(pm))); }
+    else { const v = pm ?? am; box.append(el("b", null, v == null ? "–" : String(v))); if (v == null) box.classList.add("none"); }
+    const parts = [];
+    if (am != null) parts.push($t("morgens ") + am); if (pm != null) parts.push($t("abends ") + pm);
+    box.title = parts.join(", ");
+    return box;
+  }
+  function histFeel(day) {
+    if (!addonOn("feel")) return el("span", "hf");
+    const fs = feelsOn(day), seen = new Map();
+    fs.forEach((f) => seen.set(f.name, Math.max(seen.get(f.name) || 0, f.level || 1)));
+    const names = [...seen.entries()].sort((a, b) => b[1] - a[1]);
+    const sp = el("span", "hf");
+    names.slice(0, 3).forEach(([n, lvl], i) => { if (i) sp.append(", "); sp.append(el("span", "f lvl-" + lvl + (FEEL_GOOD.includes(n) ? " good" : ""), feelLabel(n))); });
+    if (names.length > 3) sp.append(el("span", "more", " +" + (names.length - 3)));
+    sp.title = fs.map((f) => `${f.time} ${feelLabel(f.name)} (${lvlLabel(f.level)})`).join("\n");
+    return sp;
+  }
+  function histMed(day) {
+    const sp = el("span", "hm");
+    if (!addonOn("meds")) return sp;
+    const s = medDay(day);
+    const sym = { none: "", full: "✓", part: `${s.taken}/${s.planned}`, miss: `0/${s.planned}`, open: `0/${s.planned}` }[s.state];
+    if (sym) sp.append(el("span", "ms m-" + s.state, sym));
+    if (s.extra.size) sp.append(el("span", "xtra", "+" + s.extra.size));
+    if (sym || s.extra.size) sp.title = medDayText(day, s);
+    return sp;
+  }
   function renderHist() {
     const list = $("hist"); list.textContent = "";
-    const keys = [...entries.keys()].sort().reverse();
+    const keys = histDays(), meds = addonOn("meds");
+    list.classList.toggle("with-meds", meds);
     $("histEmpty").hidden = keys.length > 0;
-    keys.slice(0, 60).forEach((k) => {
-      const e = entries.get(k);
-      const li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button";
-      const d = document.createElement("span"); d.className = "hd"; d.textContent = fmtShort.format(parse(k));
-      const v = document.createElement("span"); v.className = "hv";
-      [[$t("Stimmung"), dv(e, "mood"), "k-mood"], [$t("Angst"), dv(e, "anxiety"), "k-anx"], [$t("Antrieb"), dv(e, "drive"), "k-drive"]].forEach(([l, val, cls]) => {
-        const sp = document.createElement("span"); sp.className = cls; sp.append(l + " ");
-        const bb = document.createElement("b"); bb.textContent = val ?? "–"; sp.append(bb); v.append(sp);
+    if (keys.length) {
+      const h = el("li", "hhead"); h.setAttribute("aria-hidden", "true");
+      h.append(el("span", null, $t("Datum")), el("span", "k-mood", $t("Stimmung")), el("span", "k-anx", $t("Angst")), el("span", "k-drive", $t("Antrieb")),
+        el("span", "hf", addonOn("feel") ? $t("Gefühle") : ""), el("span", "hm", meds ? $t("Tabletten") : ""));
+      list.append(h);
+    }
+    keys.slice(0, histLimit).forEach((k) => {
+      const e = entries.get(k), li = el("li"), b = el("button", "hrow"), id = "hd-" + k;
+      b.type = "button"; b.setAttribute("aria-expanded", String(histOpen.has(k))); b.setAttribute("aria-controls", id);
+      const mood = histVal(e, "mood"); mood.classList.add("k-mood");
+      const anx = histVal(e, "anxiety"); anx.classList.add("k-anx");
+      const drv = histVal(e, "drive"); drv.classList.add("k-drive");
+      const d = el("span", "hd", fmtShort.format(parse(k)));
+      if (e && e.note) d.append(el("span", "hnote", " ✎"));
+      b.append(d, mood, anx, drv, histFeel(k), histMed(k));
+      const det = el("div", "hdetail"); det.id = id; det.hidden = !histOpen.has(k);
+      const fill = () => {
+        det.textContent = "";
+        const rows = timelineRows(k), ol = el("ol", "timeline");
+        if (rows.length) { fillTimeline(ol, rows, false); det.append(ol); } else det.append(el("p", "small", $t("Für diesen Tag gibt es nur Werte ohne Uhrzeit.")));
+        const go = el("button", "btn", readOnly ? $t("Tag öffnen") : $t("Tag öffnen und bearbeiten")); go.type = "button";
+        go.addEventListener("click", () => goDay(k)); det.append(go);
+      };
+      if (!det.hidden) fill();
+      b.addEventListener("click", () => {
+        const open = det.hidden; det.hidden = !open; b.setAttribute("aria-expanded", String(open));
+        if (open) { histOpen.add(k); fill(); } else histOpen.delete(k);
       });
-      if (e.meds) { const m = document.createElement("span"); m.textContent = $t("Med.: ") + (MEDLABEL[e.meds] || e.meds); v.append(m); }
-      const nf = addonOn("feel") ? feelsOn(k).length : 0; if (nf) { const m = document.createElement("span"); m.textContent = nf === 1 ? $t("1 Gefühl") : $T`${nf} Gefühle`; v.append(m); }
-      const n = document.createElement("span"); n.className = "hn";
-      n.textContent = [(e.activities || []).map((a) => $t(a)).join(", "), e.note].filter(Boolean).join(" · ") || " ";
-      b.append(d, v, n);
-      b.addEventListener("click", () => { current = k; setTab("today"); loadForm(); window.scrollTo({ top: 0, behavior: "smooth" }); });
-      li.append(b); list.append(li);
+      li.append(b, det); list.append(li);
     });
+    const more = $("hist-more");
+    more.hidden = keys.length <= histLimit;
+    more.textContent = $T`Ältere Tage anzeigen (${keys.length - histLimit} weitere)`;
   }
+  $("hist-more").addEventListener("click", () => { histLimit += 60; renderHist(); });
   function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); } }
 
   // ---------------------------------------------------------------- Sicherheitskopie
@@ -1173,6 +1234,30 @@
   }
   async function dropItem(id) { await delRecord("item", id); items.delete(id); }
 
+  // Geplant oder zusätzlich: Bei Medikamenten mit Uhrzeiten zählen die ersten n Einnahmen eines Tages als geplant
+  // (n = Zahl der Uhrzeiten), alle weiteren und alle Einnahmen von Bedarfsmedikamenten als zusätzlich.
+  const medActiveOn = (m, day) => (!m.created || m.created <= day) && (!m.archived || !m.archivedAt || m.archivedAt > day);
+  function medDay(day) {
+    const doses = dosesOn(day), extra = new Set(), byMed = new Map();
+    let planned = 0, taken = 0;
+    doses.forEach((d) => { if (!byMed.has(d.medId)) byMed.set(d.medId, []); byMed.get(d.medId).push(d); });
+    medsAll().forEach((m) => {
+      const n = (m.times || []).length, ds = byMed.get(m.id) || [];
+      if (n && medActiveOn(m, day)) { planned += n; taken += Math.min(n, ds.length); }
+      ds.forEach((d, i) => { if (!n || i >= n) extra.add(d.id); });
+    });
+    let state = "none";
+    if (planned) state = taken >= planned ? "full" : taken ? "part" : day >= todayIso() ? "open" : "miss";
+    return { doses, planned, taken, extra, state };
+  }
+  function medDayText(k, s) {
+    let t = { none: $t("nichts geplant"), full: $T`alle geplanten Einnahmen (${s.taken}/${s.planned})`,
+      part: $T`${s.taken} von ${s.planned} geplanten Einnahmen`, miss: $T`keine geplante Einnahme eingetragen (0/${s.planned})`,
+      open: $T`noch offen (0/${s.planned})` }[s.state];
+    if (s.extra.size) t += " · " + $T`${s.extra.size} zusätzlich: ${s.doses.filter((d) => s.extra.has(d.id)).map((d) => d.time + " " + d.name).join(", ")}`;
+    return deDate(k) + ": " + t;
+  }
+
   // Geplante Zeiten der Reihe nach mit den Einnahmen des Tages abgleichen
   function slotsFor(med, day) {
     const taken = dosesOn(day).filter((d) => d.medId === med.id);
@@ -1223,7 +1308,26 @@
       b.addEventListener("click", () => { if (!readOnly) openIntakeForm(d); });
       li.append(b); ul.append(li);
     });
-    renderMedList();
+    renderMedList(); renderMedHeat(); if (encKey) renderHist();
+  }
+  function renderMedHeat() {
+    const has = medsAll().length > 0 || [...items.values()].some((i) => i.kind === "dose");
+    $("med-heat-block").hidden = !has; if (!has) return;
+    const box = $("med-heat"); box.textContent = "";
+    box.append(heatGrid($t("Tabletten-Einnahmen pro Tag im letzten Jahr"), (k) => {
+      const s = medDay(k); return { cls: "m-" + s.state, mark: s.extra.size > 0, title: medDayText(k, s) };
+    }, goDay));
+    requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });
+    // Kurzbilanz der letzten 30 Tage (ohne heute)
+    let days = 0, full = 0, extra = 0;
+    for (let i = 1; i <= 30; i++) {
+      const d = parse(todayIso()); d.setDate(d.getDate() - i);
+      const s = medDay(iso(d)); if (s.planned) { days++; if (s.state === "full") full++; } extra += s.extra.size;
+    }
+    const parts = [];
+    if (days) parts.push($T`An ${full} von ${days} Tagen alle geplanten Einnahmen eingetragen`);
+    parts.push(extra === 1 ? $t("1 zusätzliche Einnahme") : $T`${extra} zusätzliche Einnahmen`);
+    $("med-heat-stat").textContent = $t("Letzte 30 Tage: ") + parts.join(" · ") + ".";
   }
 
   async function quickTake(m, btn) {
@@ -1691,14 +1795,14 @@
     if (!enough) return;
     renderHeat(); renderWeek(); renderActs();
   }
-  function renderHeat() {
-    const box = $("pat-heat"); box.textContent = "";
+  // Kalender-Raster der letzten 52 Wochen (Montag oben). cell(tag) → { cls, title, mark }; Klick öffnet den Tag.
+  function heatGrid(label, cell, onPick) {
     const today = parse(todayIso());
     const start = new Date(today); start.setDate(start.getDate() - 364);
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7));              // auf Montag zurück
     const C = 11, G = 2, L = 22, T = 16;
     const weeks = Math.ceil(((today - start) / 864e5 + 1) / 7);
-    const svg = svgEl("svg", { class: "heat", viewBox: `0 0 ${L + weeks * (C + G)} ${T + 7 * (C + G)}`, role: "img", "aria-label": $t("Stimmung pro Tag im letzten Jahr") });
+    const svg = svgEl("svg", { class: "heat", viewBox: `0 0 ${L + weeks * (C + G)} ${T + 7 * (C + G)}`, role: "img", "aria-label": label });
     [0, 2, 4].forEach((r) => svg.append(svgEl("text", { x: 0, y: T + r * (C + G) + 9 }, WD_SHORT[r])));
     let lastMonth = -1;
     for (let w = 0; w < weeks; w++) {
@@ -1709,16 +1813,27 @@
           if (w > 0 || d.getDate() <= 7) svg.append(svgEl("text", { x: L + w * (C + G), y: 10 }, MONTHS[d.getMonth()]));
           lastMonth = d.getMonth();
         }
-        const e = entries.get(iso(d));
-        const rect = svgEl("rect", { class: moodCls(dv(e, "mood")), x: L + w * (C + G), y: T + r * (C + G), width: C, height: C });
-        rect.append(svgEl("title", {}, `${deDate(iso(d))}: ${dv(e, "mood") != null ? $t("Stimmung ") + dv(e, "mood") : $t("kein Eintrag")}`));
-        svg.append(rect);
+        const k = iso(d), c = cell(k), x = L + w * (C + G), y = T + r * (C + G);
+        const g = svgEl("g", { class: onPick ? "pick" : "" });
+        g.append(svgEl("rect", { class: c.cls, x, y, width: C, height: C }));
+        if (c.mark) g.append(svgEl("circle", { class: "mark", cx: x + C / 2, cy: y + C / 2, r: 2.8 }));
+        g.append(svgEl("title", {}, c.title));
+        if (onPick) g.addEventListener("click", () => onPick(k));
+        svg.append(g);
       }
     }
-    box.append(svg);
+    return svg;
+  }
+  function goDay(k) { current = k; setTab("today"); loadForm(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function renderHeat() {
+    const box = $("pat-heat"); box.textContent = "";
+    box.append(heatGrid($t("Stimmung pro Tag im letzten Jahr"), (k) => {
+      const m = dv(entries.get(k), "mood");
+      return { cls: moodCls(m), title: `${deDate(k)}: ${m != null ? $t("Stimmung ") + m : $t("kein Eintrag")}` };
+    }, goDay));
     requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });   // neueste Wochen zuerst sichtbar
   }
-  if (window.ResizeObserver) new ResizeObserver(() => { const hb = $("pat-heat"); hb.scrollLeft = hb.scrollWidth; }).observe($("pat-heat"));
+  if (window.ResizeObserver) ["pat-heat", "med-heat"].forEach((id) => new ResizeObserver(() => { const hb = $(id); hb.scrollLeft = hb.scrollWidth; }).observe($(id)));
   function renderWeek() {
     const box = $("pat-week"); box.textContent = "";
     const buckets = WD_SHORT.map(() => []);
@@ -2022,24 +2137,34 @@
 
   // ---------------------------------------------------------------- Tagesübersicht
   function renderDay() { renderAm(); renderPm(); renderTimeline(); }
-  function renderTimeline() {
-    const e = entries.get(current), fs = feelsOn(current), ul = $("timeline"), rows = [];
-    ul.textContent = "";
+  function timelineRows(day) {
+    const e = entries.get(day), rows = [];
     if (e && e.am) rows.push({ t: hmOf(e.am.at), k: hmOf(e.am.at) || "00:00", cls: "tl-am", title: $t("Morgen-Check-in"), text: amSummary(e.am) });
-    if (addonOn("feel")) fs.forEach((f) => rows.push({ t: f.time, k: f.time, cls: "tl-feel lvl-" + f.level + (FEEL_GOOD.includes(f.name) ? " good" : ""),
+    if (addonOn("feel")) feelsOn(day).forEach((f) => rows.push({ t: f.time, k: f.time, cls: "tl-feel lvl-" + f.level + (FEEL_GOOD.includes(f.name) ? " good" : ""),
       title: feelLabel(f.name) + " · " + lvlLabel(f.level), text: f.trigger, feel: f }));
-    if (addonOn("meds")) dosesOn(current).forEach((d) => rows.push({ t: d.time, k: d.time, cls: "tl-dose", title: $t("Tablette: ") + medLabel(d), text: d.note }));
-    if (hasPm(e)) rows.push({ t: hmOf(e.pmAt), k: hmOf(e.pmAt) || "99:99", cls: "tl-pm", title: $t("Abend-Check-out"), text: pmSummary(e) + (e.note && pmSummary(e) !== e.note ? " · " + e.note : "") });
-    rows.sort((a, b) => a.k.localeCompare(b.k));
+    if (addonOn("meds")) {
+      const md = medDay(day);
+      md.doses.forEach((d) => { const x = md.extra.has(d.id);
+        rows.push({ t: d.time, k: d.time, cls: "tl-dose" + (x ? " extra" : ""), title: $t("Tablette: ") + medLabel(d) + (x ? " · " + $t("zusätzlich") : ""), text: d.note }); });
+    }
+    if (hasPm(e)) rows.push({ t: hmOf(e.pmAt), k: hmOf(e.pmAt) || "99:99", cls: "tl-pm", title: $t("Abend-Check-out"), text: pmSummary(e) + (e.note && pmSummary(e) !== e.note ? " · " + e.note : "") + (e.meds ? " · " + $t("Med.: ") + (MEDLABEL[e.meds] || e.meds) : "") });
+    return rows.sort((a, b) => a.k.localeCompare(b.k));
+  }
+  function fillTimeline(ul, rows, editable) {
+    ul.textContent = "";
     rows.forEach((r) => {
       const li = el("li", "tl " + r.cls), time = el("span", "tl-t", r.t || "–"), body = el("div", "tl-b");
       body.append(el("b", null, r.title)); if (r.text) body.append(el("span", "tl-x", r.text));
-      if (r.feel && !readOnly) {
+      if (editable && r.feel && !readOnly) {
         const b = el("button", "tl-btn"); b.type = "button"; b.append(time, body);
         b.title = $t("Bearbeiten"); b.addEventListener("click", () => openFeel(r.feel)); li.append(b);
       } else li.append(time, body);
       ul.append(li);
     });
+  }
+  function renderTimeline() {
+    const fs = feelsOn(current), rows = timelineRows(current);
+    fillTimeline($("timeline"), rows, true);
     $("sum-empty").hidden = rows.length > 0;
     let stat = "";
     if (fs.length && addonOn("feel")) {
@@ -2049,7 +2174,7 @@
       if (top[1] > 1) stat += " · " + $T`am häufigsten: ${feelLabel(top[0])}`;
     }
     $("sum-stat").textContent = stat;
-    $("feel-count").textContent = fs.length ? $T`${fs.length} an diesem Tag` : "";
+    $("feel-count").textContent = fs.length ? $T`${fs.length} an diesem Tag` : "";    if (encKey) renderHist();                      // neue Gefühle oder Einnahmen auch im Verlauf zeigen
   }
 
   // ---------------------------------------------------------------- Fragebögen als Monatsbalken
