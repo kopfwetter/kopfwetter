@@ -1,0 +1,4 @@
+• Verlauf neu: eine kompakte Zeile pro Tag mit Stimmung, Angst und Antrieb (morgens → abends), Gefühlen und Tabletten
+• Tag antippen zeigt Check-in, Gefühle, Einnahmen und Check-out mit Uhrzeit
+• Tabletten: Jahresübersicht der Einnahmen, zusätzliche Einnahmen sind markiert
+• Antippen eines Tages in den Jahresübersichten öffnet ihn

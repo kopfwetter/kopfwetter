@@ -1,0 +1,4 @@
+• New history: one compact row per day with mood, anxiety and drive (morning → evening), feelings and medication
+• Tap a day to see check-in, feelings, doses and check-out with their times
+• Medication: a year overview of doses, extra doses are marked
+• Tap a day in the year overviews to open it
