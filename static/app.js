@@ -315,6 +315,7 @@
     return P.serverPattern.test(v) ? v : null;
   }
   async function switchServer(url) {
+    await bioOff();
     P.setServer(url);
     authToken = null;
     try { await P.clearToken(); } catch (e) { /* egal */ }
@@ -481,6 +482,7 @@
   });
   $("logout").addEventListener("click", async () => {
     if (authState && authState.demo) return endDemo();
+    await bioOff();                                   // wer sich abmeldet, will auch kein Entsperren per Biometrie
     try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
     await sessionLost("");
   });
@@ -514,14 +516,24 @@
     const sel = $("lock-mode");
     LOCK_OPTS.forEach(([k, label]) => { const o = document.createElement("option"); o.value = k; o.textContent = label; sel.append(o); });
     sel.value = lockMode();
-    sel.addEventListener("change", async () => { lsSet("kw-lock", sel.value); touch(true); if (encKey && me) await persistKeys(); });
+    sel.addEventListener("change", async () => { lsSet("kw-lock", sel.value); touch(true); if (encKey && me) { await persistKeys(); renderBio(); } });
   })();
 
   let lockFails = 0;
   function showLock(user) {
     show("lock"); setStatus(""); $("lock-user").textContent = user.username; $("lock-pw").value = ""; msg("lock-msg", "");
-    setTimeout(() => $("lock-pw").focus(), 50);
+    $("lock-bio-row").hidden = true;
+    if (bioFor(user)) {
+      P.bio.info().then((info) => {
+        bioInfo = info;
+        if (!info.stored) { bioOff(); setTimeout(() => $("lock-pw").focus(), 50); return; }
+        $("lock-bio").textContent = $T`Mit ${bioName()} entsperren`;
+        $("lock-bio-row").hidden = false;
+        bioUnlock();                                  // gleich anbieten; Abbrechen führt zum Passwort
+      });
+    } else setTimeout(() => $("lock-pw").focus(), 50);
   }
+  $("lock-bio").addEventListener("click", () => bioUnlock());
   $("lock-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     busy($("lock-go"), $t("Entsperre …"), async () => {
@@ -543,6 +555,7 @@
     });
   });
   $("lock-logout").addEventListener("click", async () => {
+    await bioOff();
     try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
     await sessionLost("");
   });
@@ -663,6 +676,92 @@
       } catch (e) { msg("rc-msg", e.message); $("rc-code").value = ""; }
     });
   });
+
+  // ---------------------------------------------------------------- Mit Fingerabdruck / Face ID entsperren (nur App)
+  // Der Datenschlüssel (DEK) wird zusätzlich im Android Keystore bzw. in der iOS-Keychain abgelegt, nur nach
+  // Biometrie lesbar und an die angelernten Merkmale gebunden (eigenes Plugin, mobile/…/KwBiometric). Nur dieses
+  // Gerät; der Server erfährt davon nichts. Ein Fingerabdruck des DEK (SHA-256) erkennt veraltete Einträge.
+  const BIO_KEY = "kw-bio";
+  let bioInfo = { available: false, type: "none" };
+  const bioCfg = () => { try { return JSON.parse(lsGet(BIO_KEY) || "null"); } catch (e) { return null; } };
+  const bioFor = (user) => { const c = P.native && P.bio ? bioCfg() : null; return c && user && c.u === user.username && c.s === P.apiBase ? c : null; };
+  const bioName = () => ({ face: "Face ID", fingerprint: "Touch ID", iris: "Optic ID" }[bioInfo.type] || $t("Fingerabdruck"));
+  const bioTexts = (sub) => ({ title: $T`Kopfwetter mit ${bioName()} entsperren`, subtitle: sub || "", cancel: $t("Passwort verwenden") });
+  async function dekFp(raw) { return b64(await crypto.subtle.digest("SHA-256", raw)).slice(0, 22); }
+  async function bioOff() {
+    try { localStorage.removeItem(BIO_KEY); } catch (e) { /* egal */ }
+    if (P.native && P.bio) await P.bio.remove();
+  }
+  async function renderBio() {
+    const box = $("bio-box");
+    if (!P.native || !P.bio || readOnly || !me) { box.hidden = true; return; }
+    bioInfo = await P.bio.info();
+    let on = !!bioFor(me);
+    if (on && !bioInfo.stored) { await bioOff(); on = false; }       // Eintrag verschwunden (Biometrie geändert)
+    box.hidden = !bioInfo.available && bioInfo.reason !== "none-enrolled" && !on;
+    $("bio-title").textContent = $T`Mit ${bioName()} entsperren`;
+    $("bio-on").hidden = on; $("bio-off").hidden = !on; $("bio-form").hidden = true; $("bio-actions").hidden = false;
+    $("bio-on").disabled = !bioInfo.available;
+    $("bio-status").textContent = on
+      ? $T`Eingeschaltet. Auf dem Sperrbildschirm reicht ${bioName()} statt des Passworts.` + (lockMode() === "never" ? " " + $t("Tipp: Stell „Automatisch sperren“ auf eine Zeit ein, damit die Sperre auch greift.") : "")
+      : bioInfo.available
+        ? $T`Statt des Passworts entsperrst du mit ${bioName()}. Der Schlüssel bleibt geschützt auf diesem Gerät und wird ungültig, sobald jemand neue Fingerabdrücke oder ein neues Gesicht anlernt.`
+        : $t("Auf diesem Gerät ist noch kein Fingerabdruck oder Gesicht eingerichtet. Richte es in den Geräteeinstellungen ein.");
+  }
+  $("bio-on").addEventListener("click", () => { $("bio-form").hidden = false; $("bio-actions").hidden = true; $("bio-pw").value = ""; msg("bio-msg", ""); setTimeout(() => $("bio-pw").focus(), 50); });
+  $("bio-cancel").addEventListener("click", () => { $("bio-pw").value = ""; renderBio(); });
+  $("bio-off").addEventListener("click", async () => { await bioOff(); await renderBio(); msg("bio-msg", $t("Ausgeschaltet.")); });
+  $("bio-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    busy($("bio-save"), $t("Richte ein …"), async () => {
+      let raw = null;
+      try {
+        const pw = $("bio-pw").value;
+        const info = await getSalt(me.username), keys = await api("GET", "/api/account/keys");
+        const k = await deriveKeys(pw, info.salt, info.kdf);
+        try { raw = await unwrapDek(k.kek, keys.wrappedKey); } catch (e) { throw new Error($t("Das Passwort stimmt nicht.")); }
+        $("bio-pw").value = "";
+        const fp = await dekFp(raw), secret = b64(raw);
+        raw.fill(0); raw = null;
+        try { await P.bio.store(secret, bioTexts($t("Zum Einschalten bestätigen"))); }
+        catch (e) { throw new Error(e && e.code === "CANCELED" ? $t("Abgebrochen.") : $t("Einschalten hat nicht geklappt.")); }
+        lsSet(BIO_KEY, JSON.stringify({ u: me.username, s: P.apiBase, fp }));
+        await renderBio(); msg("bio-msg", $t("Eingeschaltet."));
+      } catch (e) {
+        if (raw) raw.fill(0);
+        await renderBio(); msg("bio-msg", e.message);
+      }
+    });
+  });
+  async function bioUnlock() {
+    const user = authState && authState.user, cfg = bioFor(user);
+    if (!cfg) return;
+    msg("lock-msg", "");
+    await busy($("lock-bio"), $t("Entsperre …"), async () => {
+      let secret;
+      try { secret = await P.bio.load(bioTexts(user.username)); }
+      catch (e) {
+        const code = e && e.code;
+        if (code === "CANCELED") { setTimeout(() => $("lock-pw").focus(), 50); return; }
+        if (code === "INVALIDATED" || code === "NOT_STORED") {
+          await bioOff(); $("lock-bio-row").hidden = true;
+          return msg("lock-msg", $t("Die Biometrie auf diesem Gerät hat sich geändert. Bitte entsperre mit deinem Passwort und schalte das Entsperren unter „Sicherheit“ neu ein."));
+        }
+        return msg("lock-msg", code === "LOCKOUT" ? $t("Zu viele Versuche. Bitte entsperre mit deinem Passwort.") : $t("Entsperren hat nicht geklappt. Bitte nutze dein Passwort."));
+      }
+      const raw = unb64(secret);
+      if (await dekFp(raw) !== cfg.fp) {
+        raw.fill(0); await bioOff(); $("lock-bio-row").hidden = true;
+        return msg("lock-msg", $t("Der gespeicherte Schlüssel passt nicht mehr. Bitte entsperre mit deinem Passwort."));
+      }
+      try {
+        const info = await getSalt(user.username);
+        await adoptDek(raw);
+        me = { ...user, salt: info.salt, kdf: info.kdf };
+        await persistKeys(); touch(true); await afterLogin();
+      } catch (e) { raw.fill(0); msg("lock-msg", e.message); }
+    });
+  }
 
   // ---------------------------------------------------------------- Wiederherstellungsschlüssel erstellen
   let recoveryInfo = null, pendingRk = null;
@@ -790,6 +889,7 @@
       try {
         const k = await deriveKeys($("d-pw").value, me.salt, me.kdf);
         await api("POST", "/api/account/delete", { authKey: k.authKey, code: $("d-code").value.trim() });
+        await bioOff();
         ["d-pw", "d-code"].forEach((id) => { $(id).value = ""; }); $("d-sure").checked = false;
         $("l-user").value = "";
         await sessionLost($t("Dein Konto und alle Einträge wurden gelöscht."));
@@ -847,7 +947,7 @@
       const { total, bad } = await loadAll();
       if (total && bad === total) { await sessionLost($t("Die Einträge ließen sich mit diesem Schlüssel nicht entschlüsseln. Bitte melde dich neu an.")); return; }
       const keys = await api("GET", "/api/account/keys");
-      recoveryInfo = keys.recovery; renderRecovery();
+      recoveryInfo = keys.recovery; renderRecovery(); renderBio();
       setStatus(readOnly ? $t("Nur ansehen: Ohne Einwilligung werden keine neuen Daten gespeichert. Abmelden und neu anmelden, um zuzustimmen.")
         : bad ? $T`${bad} Datensätze ließen sich nicht entschlüsseln.`
         : migrated ? $T`${migrated} Datensätze auf das neue Format umgestellt. Ende-zu-Ende verschlüsselt.` : $t("Ende-zu-Ende verschlüsselt. Nur du kannst deine Einträge lesen."));

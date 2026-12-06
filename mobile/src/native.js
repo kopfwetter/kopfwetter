@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Brücke zwischen Weboberfläche und iOS/Android (Capacitor).
 // Wird von scripts/build-www.mjs gebündelt und vor app.js geladen.
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -42,8 +42,22 @@ function blobToBase64(blob) {
   });
 }
 
+// Eigenes Plugin (android/…/BiometricKeyPlugin.java, ios/App/App/KwBiometricPlugin.swift): Geheimnis hinter
+// Fingerabdruck/Face ID im Android Keystore bzw. in der iOS-Keychain. Fehler tragen einen code:
+// CANCELED, LOCKOUT, INVALIDATED (Biometrie geändert), NOT_STORED, AUTH_ERROR, STORE_FAILED, LOAD_FAILED.
+const Bio = native ? registerPlugin("KwBiometric") : null;
+
 window.KopfwetterPlatform = {
   native,
+  bio: {
+    async info() {
+      if (!Bio) return { available: false, type: "none", stored: false };
+      try { return await Bio.isAvailable(); } catch (e) { return { available: false, type: "none", stored: false }; }
+    },
+    store: (secret, texts) => Bio.store({ secret, ...texts }),
+    async load(texts) { return (await Bio.load(texts)).secret; },
+    async remove() { if (Bio) { try { await Bio.remove(); } catch (e) { /* egal */ } } },
+  },
   usingPolyfill,
   apiBase: storedServer() || __API_BASE__,
   defaultServer: __API_BASE__,

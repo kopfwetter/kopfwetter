@@ -66,5 +66,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Kopfwetter nutzt Face ID, um dein Tagebuch auf diesem Gerät zu entsperren. / Kopfwetter uses Face ID to unlock your diary on this device.</string>
 </dict>
 </plist>

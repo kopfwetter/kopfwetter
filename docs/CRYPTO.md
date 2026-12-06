@@ -113,3 +113,23 @@ das ausschließlich das Übersetzen von WebAssembly zulässt, kein `eval` von Ja
 - **Sicherheitsschlüssel:** Entsperren mit Passkey oder Sicherheitsschlüssel (WebAuthn PRF) würde das Raten von Passwörtern ganz ausschließen.
 - **Biometrie in den Apps:** Entsperren per Fingerabdruck oder Gesicht ist noch nicht eingebaut. Dort gilt dieselbe Sperre wie im Browser.
 - **Audit:** Bisher gibt es kein externes Audit. Befunde bitte nach [SECURITY.md](../SECURITY.md) melden.
+
+## Entsperren mit Biometrie (nur Android- und iOS-App, optional)
+
+Auf Wunsch legt die App den Datenschlüssel (DEK) zusätzlich auf dem Gerät ab, damit der Sperrbildschirm sich mit
+Fingerabdruck oder Face ID öffnen lässt. Der Server ist nicht beteiligt und erfährt davon nichts.
+
+- **Android:** Ein AES-256-GCM-Schlüssel im Android Keystore (`kopfwetter-unlock-v1`) verschlüsselt den DEK. Der
+  Schlüssel ist nur nach starker Biometrie (Klasse 3, `BiometricPrompt` mit `CryptoObject`) und für jede Nutzung einzeln
+  verwendbar und wird ungültig, sobald neue Biometrie angelernt wird (`setInvalidatedByBiometricEnrollment`). Gespeichert
+  wird nur der Geheimtext in den App-Einstellungen; `allowBackup` ist aus.
+- **iOS:** Keychain-Eintrag mit `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` und `biometryCurrentSet` – nicht im
+  Backup, nicht in iCloud, nach Änderung von Face ID / Touch ID unbrauchbar.
+- **Einrichten** verlangt das Passwort: Die App leitet den KEK ab, packt den DEK aus und übergibt ihn dem Plugin.
+- **Prüfung:** Die App speichert die ersten 128 Bit von SHA-256(DEK) und vergleicht sie nach dem Auslesen, damit ein
+  veralteter Eintrag nie als Schlüssel benutzt wird.
+- **Löschen:** beim Abmelden, beim Löschen des Kontos, beim Wechsel des Servers und wenn der Eintrag ungültig wird.
+
+Sicherheitsabwägung: Wer das entsperrte Gerät und den Finger bzw. das Gesicht der Person hat, kommt an das Tagebuch –
+genau wie mit dem Passwort. Wer das Risiko scheut, schaltet die Funktion nicht ein; sie ist standardmäßig aus.
+

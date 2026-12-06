@@ -156,6 +156,7 @@
   <section class="card narrow" id="view-lock" hidden aria-labelledby="lockTitle">
     <h2 id="lockTitle">Gesperrt</h2>
     <p class="small">Kopfwetter wurde gesperrt, damit niemand an einem unbeaufsichtigten Gerät mitliest. Du bist als <strong id="lock-user"></strong> angemeldet. Zum Entsperren reicht dein Passwort.</p>
+    <div class="actions" id="lock-bio-row" hidden><button class="btn primary wide" id="lock-bio" type="button">Mit Fingerabdruck entsperren</button></div>
     <form class="form" id="lock-form" autocomplete="off">
       <label class="fl" for="lock-pw">Passwort</label>
       <input id="lock-pw" type="password" autocomplete="current-password" required>
@@ -602,6 +603,16 @@
           <label class="fl" for="lock-mode">Automatisch sperren</label>
           <select id="lock-mode"></select>
           <p class="small">Nach einer Sperre entsperrst du mit deinem Passwort, ohne Code. Die Einstellung gilt nur für dieses Gerät.</p>
+        </div>
+        <div class="no-demo bio-box" id="bio-box" hidden>
+          <h3 class="sub3" id="bio-title">Mit Fingerabdruck entsperren</h3>
+          <p class="small" id="bio-status"></p>
+          <form class="form" id="bio-form" hidden autocomplete="off">
+            <label class="fl" for="bio-pw">Passwort zur Bestätigung</label>
+            <input id="bio-pw" type="password" autocomplete="current-password" required>
+            <div class="actions"><button class="btn primary" id="bio-save" type="submit">Einschalten</button><button class="btn" id="bio-cancel" type="button">Abbrechen</button></div>
+          </form>
+          <div class="actions" id="bio-actions"><button class="btn" id="bio-on" type="button">Einschalten</button><button class="btn" id="bio-off" type="button" hidden>Ausschalten</button><span class="msg" id="bio-msg" role="status"></span></div>
         </div>
         <div class="rk no-demo" id="rk-box">
           <h3 class="sub3">Wiederherstellungsschlüssel</h3>
