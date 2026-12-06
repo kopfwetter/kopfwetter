@@ -56,7 +56,13 @@ crypto-vectors:
       fi
     - (yes || true) | sdkmanager --licenses > /dev/null
     - sdkmanager --install "platform-tools" "platforms;android-36" > /dev/null
-    - cd mobile && npm ci --no-audit --no-fund && npm run build && npx cap sync android && cd android
+    # Jeder Schritt eine eigene Zeile: in einer &&-Kette bricht die Shell bei Fehlern sonst nicht ab.
+    # --ignore-scripts: keine Downloads vorgebauter Programme durch Paket-Skripte (auch für F-Droid)
+    - cd mobile
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - npm run build
+    - npx cap sync android
+    - cd android
     - VER="$KW_VERSION_NAME"
 
 android-debug:
@@ -182,7 +188,11 @@ android-play-listing:
         brew install node@22 > /dev/null && export PATH="$(brew --prefix node@22)/bin:$PATH"
       fi
       node -v && xcodebuild -version
-    - cd mobile && npm ci --no-audit --no-fund && npm run build && npx cap sync ios && cd ios/App
+    - cd mobile
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - npm run build
+    - npx cap sync ios
+    - cd ios/App
 
 ios-simulator:
   extends: .ios

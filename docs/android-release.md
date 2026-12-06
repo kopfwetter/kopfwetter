@@ -199,7 +199,7 @@ Kommst du nicht weiter: die letzten 50 Zeilen des Job-Logs genügen meist zur Di
 Mit installiertem Android-SDK und JDK 21 im Ordner `mobile/`:
 
 ```bash
-npm ci && npm run build && npx cap sync android && cd android
+npm ci --ignore-scripts && npm run build && npx cap sync android && cd android
 export KW_VERSION_NAME=1.0.0 KW_VERSION_CODE=10000
 export KW_KEYSTORE_FILE=~/Sicher/kopfwetter/kopfwetter-release.jks KW_KEY_ALIAS=kopfwetter
 read -rs KW_KEYSTORE_PASSWORD && export KW_KEYSTORE_PASSWORD KW_KEY_PASSWORD="$KW_KEYSTORE_PASSWORD"

@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build-www.mjs",
     "sync": "npm run build && cap sync",
-    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#3f5e8c' --iconBackgroundColorDark '#3f5e8c' --splashBackgroundColor '#eef1f5' --splashBackgroundColorDark '#151a21'",
+    "assets": "npx --yes @capacitor/assets@3.0.5 generate --android --ios --iconBackgroundColor '#3f5e8c' --iconBackgroundColorDark '#3f5e8c' --splashBackgroundColor '#eef1f5' --splashBackgroundColorDark '#151a21'",
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios"
   },
@@ -25,7 +25,6 @@
     "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
-    "@capacitor/assets": "3.0.5",
     "@capacitor/cli": "8.5.3",
     "esbuild": "0.28.2"
   },
