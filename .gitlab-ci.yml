@@ -124,6 +124,12 @@ android-gitlab-release:
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.aab
           direct_asset_path: /kopfwetter-$KW_VERSION_NAME.aab
           link_type: package
+        # feste Adresse der jeweils neuesten APK für die Landingpage:
+        # $CI_PROJECT_URL/-/releases/permalink/latest/downloads/kopfwetter.apk
+        - name: kopfwetter.apk (neueste Version)
+          url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.apk
+          direct_asset_path: /kopfwetter.apk
+          link_type: package
         - name: kopfwetter-$KW_VERSION_NAME.sha256
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.sha256
           direct_asset_path: /kopfwetter-$KW_VERSION_NAME.sha256

@@ -185,3 +185,23 @@ print(json.dumps({"source": [s.status_code, s.headers["content-type"].split(";")
     assert o == {"source": [200, "application/json", "Kopfwetter", "no-cache"],
                  "sig": [200, "application/octet-stream", True], "ipa": [200, "application/octet-stream"],
                  "escape": [404, 404, 404], "landing": True}
+
+
+def test_landing_apk_download():
+    """Landingpage: APK-Knopf auf die neueste Version und Link auf alle Versionen, abgeleitet aus SOURCE_URL."""
+    import subprocess
+    code = '''
+import landing
+for l in ("de", "en"):
+    h = landing.landing_html(l)
+    assert "https://gitlab.com/kopfwetter/kopfwetter/-/releases/permalink/latest/downloads/kopfwetter.apk" in h, l
+    assert 'href="https://gitlab.com/kopfwetter/kopfwetter/-/releases"' in h, l
+print("ok")
+'''
+    e = {**os.environ, "SOURCE_URL": "https://gitlab.com/kopfwetter/kopfwetter"}
+    p = subprocess.run([sys.executable, "-c", code], env=e, capture_output=True, text=True, cwd=ROOT)
+    assert p.returncode == 0 and p.stdout.strip() == "ok", p.stderr
+    code2 = "import landing; print('kopfwetter.apk' in landing.landing_html('de'))"
+    e2 = {k: v for k, v in os.environ.items() if k not in ("SOURCE_URL", "ANDROID_APK_URL", "RELEASES_URL")}
+    p2 = subprocess.run([sys.executable, "-c", code2], env=e2, capture_output=True, text=True, cwd=ROOT)
+    assert p2.stdout.strip() == "False", p2.stderr

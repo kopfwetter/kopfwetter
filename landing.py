@@ -38,27 +38,53 @@ def _heat() -> str:
 # Roadmap: (Status, Titel, Text). Status: done | doing | next
 ROADMAP = {
     "de": [
-        ("done", "Add-ons und Krisenmodus", "Ein schlichter Kern; Gefühle, Fragebögen, Tabletten, Muster und Therapie lassen sich einschalten. Ein Krisenmodus für schwere Phasen."),
-        ("done", "Morgen-Check-in, Gefühle und Abend-Check-out", "Ein einfacher Tagesablauf mit Tagesübersicht und Fragebögen als Monatsverlauf."),
+        ("done", "Entsperren per Fingerabdruck oder Face ID",
+         "In der App schnell entsperren, ohne jedes Mal das Passwort einzugeben. Der Schlüssel bleibt geschützt auf dem Gerät und wird ungültig, sobald neue Fingerabdrücke angelernt werden."),
+        ("done", "Android-App zum Herunterladen",
+         "Signierte Android-App direkt von der Release-Seite, reproduzierbar gebaut und ohne Google-Bibliotheken."),
+        ("done", "Neuer Verlauf und Tabletten-Übersicht",
+         "Eine kompakte Zeile pro Tag, aufklappbar mit allen Einträgen und Uhrzeiten. Einnahmen als Jahresübersicht, zusätzliche Einnahmen markiert."),
+        ("done", "Eigener Server",
+         "Die Apps lassen sich mit einem selbst betriebenen Kopfwetter-Server verbinden."),
+        ("done", "Add-ons und Krisenmodus",
+         "Ein schlichter Kern; Gefühle, Fragebögen, Tabletten, Muster und Therapie lassen sich einschalten. Ein Krisenmodus für schwere Phasen."),
+        ("done", "Morgen-Check-in, Gefühle und Abend-Check-out",
+         "Ein einfacher Tagesablauf mit Tagesübersicht und Fragebögen als Monatsverlauf."),
         ("done", "Englische Fassung", "Oberfläche, Fragebögen im Originalwortlaut, PDF-Bericht und Rechtstexte."),
-        ("done", "Stärkere Verschlüsselung", "Argon2id statt PBKDF2, zufälliger Datenschlüssel, Kennungen und Längen verraten nichts mehr."),
-        ("doing", "Apps für Android und iOS", "Die Apps sind gebaut und werden für Google Play, F-Droid und den App Store vorbereitet."),
-        ("next", "Entsperren per Fingerabdruck oder Face ID", "Schnell entsperren, ohne jedes Mal das Passwort einzugeben. Der Schlüssel bleibt im sicheren Speicher des Geräts."),
-        ("next", "Erinnerungen", "Auf Wunsch eine leise Erinnerung an Check-in, Check-out und den nächsten Fragebogen, direkt auf dem Gerät."),
+        ("done", "Stärkere Verschlüsselung",
+         "Argon2id statt PBKDF2, zufälliger Datenschlüssel, Kennungen und Längen verraten nichts mehr."),
+        ("doing", "In den App-Stores",
+         "Google Play, F-Droid, App Store und AltStore PAL (EU) werden vorbereitet. Bis dahin gibt es die Android-App direkt hier."),
+        ("next", "Erinnerungen",
+         "Auf Wunsch eine leise Erinnerung an Check-in, Check-out und den nächsten Fragebogen, direkt auf dem Gerät."),
         ("next", "Add-on Journal", "Ausführlich über Gefühle und den Tag schreiben, mit Impulsen und Suche nur auf dem Gerät."),
-        ("next", "Add-on Teilen", "Ausgewählte Einträge über einen verschlüsselten Link mit zweitem Code für Psychiaterin oder Psychologen freigeben."),
+        ("next", "Add-on Teilen",
+         "Ausgewählte Einträge über einen verschlüsselten Link mit zweitem Code für Psychiaterin oder Psychologen freigeben."),
         ("next", "Post-Quanten-Kryptografie", "Hybride, quantensichere Verfahren überall dort, wo öffentliche Schlüssel im Spiel sind."),
     ],
     "en": [
-        ("done", "Add-ons and crisis mode", "A simple core; feelings, questionnaires, medication, patterns and therapy can be turned on. A crisis mode for hard times."),
-        ("done", "Morning check-in, feelings and evening check-out", "A simple daily flow with a day overview and questionnaires as a monthly chart."),
+        ("done", "Unlock with fingerprint or Face ID",
+         "Unlock the app quickly without typing your password every time. The key stays protected on the device and becomes invalid as soon as new fingerprints are added."),
+        ("done", "Android app to download",
+         "Signed Android app straight from the release page, built reproducibly and without Google libraries."),
+        ("done", "New history and medication overview",
+         "One compact row per day that opens to show every entry with its time. Doses as a year overview, extra doses marked."),
+        ("done", "Your own server",
+         "The apps can connect to a Kopfwetter server you run yourself."),
+        ("done", "Add-ons and crisis mode",
+         "A simple core; feelings, questionnaires, medication, patterns and therapy can be turned on. A crisis mode for hard times."),
+        ("done", "Morning check-in, feelings and evening check-out",
+         "A simple daily flow with a day overview and questionnaires as a monthly chart."),
         ("done", "English version", "Interface, questionnaires in their original wording, PDF report and legal pages."),
-        ("done", "Stronger encryption", "Argon2id instead of PBKDF2, a random data key, and record IDs and sizes no longer reveal anything."),
-        ("doing", "Apps for Android and iOS", "The apps are built and are being prepared for Google Play, F-Droid and the App Store."),
-        ("next", "Unlock with fingerprint or Face ID", "Unlock quickly without typing your password every time. The key stays in the device's secure storage."),
-        ("next", "Reminders", "If you like, a gentle reminder for check-in, check-out and the next questionnaire, right on your device."),
+        ("done", "Stronger encryption",
+         "Argon2id instead of PBKDF2, a random data key, and record IDs and sizes no longer reveal anything."),
+        ("doing", "In the app stores",
+         "Google Play, F-Droid, the App Store and AltStore PAL (EU) are being prepared. Until then, get the Android app right here."),
+        ("next", "Reminders",
+         "If you like, a gentle reminder for check-in, check-out and the next questionnaire, right on your device."),
         ("next", "Journal add-on", "Write at length about feelings and your day, with prompts and search only on your device."),
-        ("next", "Share add-on", "Give your psychiatrist or psychologist access to selected entries through an encrypted link with a second code."),
+        ("next", "Share add-on",
+         "Give your psychiatrist or psychologist access to selected entries through an encrypted link with a second code."),
         ("next", "Post-quantum cryptography", "Hybrid, quantum-safe methods wherever public keys are involved."),
     ],
 }
@@ -97,10 +123,12 @@ T = {
             ("Offen und prüfbar", "Der Quellcode steht unter AGPL-3.0. Du kannst Kopfwetter auch auf deinem eigenen Server betreiben."),
         ],
         "apps_h": "Apps",
-        "apps_lead": "Kopfwetter läuft im Browser auf jedem Gerät. Die Apps für Android und iOS folgen.",
+        "apps_lead": "Kopfwetter läuft im Browser auf jedem Gerät. Die Android-App gibt es zum Herunterladen, iPhone und iPad folgen.",
         "web": ("Web-Version", "Im Browser auf Computer, Tablet und Handy. Mit Anmeldung und Zwei-Faktor-Code."),
-        "android": ("Android", "Bald bei Google Play und F-Droid."), "ios": ("iPhone und iPad", "Bald im App Store."),
+        "android": ("Android", "Bald bei Google Play und F-Droid."), "ios": ("iPhone und iPad", "Bald im App Store und in der EU über AltStore PAL."),
         "soon": "Bald verfügbar", "play": "Bei Google Play", "fdroid": "Bei F-Droid", "appstore": "Im App Store", "altstore": "AltStore PAL (EU)",
+        "apk": "APK herunterladen", "apk_all": "Alle Versionen und Prüfsummen",
+        "apk_hint": "Neueste Version direkt als APK. Datei öffnen und einmal die Installation aus dieser Quelle erlauben. Google Play und F-Droid folgen.",
         "road_h": "Roadmap", "st": {"done": "Erledigt", "doing": "In Arbeit", "next": "Geplant"},
         "faq_h": "Fragen",
         "faq": [
@@ -149,10 +177,12 @@ T = {
             ("Open and auditable", "The source code is licensed under AGPL-3.0. You can also run Kopfwetter on your own server."),
         ],
         "apps_h": "Apps",
-        "apps_lead": "Kopfwetter runs in the browser on any device. Apps for Android and iOS are on their way.",
+        "apps_lead": "Kopfwetter runs in the browser on any device. The Android app is available to download; iPhone and iPad will follow.",
         "web": ("Web version", "In the browser on computer, tablet and phone. With sign-in and two-factor code."),
-        "android": ("Android", "Coming soon to Google Play and F-Droid."), "ios": ("iPhone and iPad", "Coming soon to the App Store."),
+        "android": ("Android", "Coming soon to Google Play and F-Droid."), "ios": ("iPhone and iPad", "Coming soon to the App Store and, in the EU, AltStore PAL."),
         "soon": "Coming soon", "play": "On Google Play", "fdroid": "On F-Droid", "appstore": "On the App Store", "altstore": "AltStore PAL (EU)",
+        "apk": "Download APK", "apk_all": "All versions and checksums",
+        "apk_hint": "Latest version as an APK. Open the file and allow installing from this source once. Google Play and F-Droid will follow.",
         "road_h": "Roadmap", "st": {"done": "Done", "doing": "In progress", "next": "Planned"},
         "faq_h": "FAQ",
         "faq": [
@@ -180,6 +210,10 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
     app_url = escape(app_url)
     demo, blog, src = _https("DEMO_URL"), _https("BLOG_URL"), _https("SOURCE_URL")
     play, fdroid, appstore = _https("PLAY_URL"), _https("FDROID_URL"), _https("APPSTORE_URL")
+    # Android-APK: feste Adresse der neuesten Version auf der GitLab-Release-Seite (Job android-gitlab-release legt
+    # dafür den Link /kopfwetter.apk an). Ohne ANDROID_APK_URL aus SOURCE_URL abgeleitet, wenn das ein GitLab-Projekt ist.
+    releases = _https("RELEASES_URL") or (src.rstrip("/") + "/-/releases" if "gitlab" in src else "")
+    apk = _https("ANDROID_APK_URL") or (releases + "/permalink/latest/downloads/kopfwetter.apk" if releases else "")
     alt_src = _https("ALTSTORE_SOURCE")            # URL der source.json → Link, der die Quelle in AltStore PAL öffnet
     altstore = "https://altstore.io/source/" + alt_src.split("://", 1)[1] if alt_src else ""
     ext = 'rel="noopener noreferrer"'
@@ -198,9 +232,12 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
     badge = lambda a: f' <span class="badge-planned">{e(AT[lang]["planned"])}</span>' if a.get("planned") else ""
     addons = "".join(f'<li class="card{" planned" if a.get("planned") else ""}"><h3>{e(a[lang]["name"])}{badge(a)}</h3><p>{e(a[lang]["tagline"])}</p>'
                      f'<p><a href="{e(addon_url(slug, lang))}">{e(t["more"])}</a></p></li>' for slug, a in ADDON_INFO.items())
-    android_btns = store(play, t["play"]) + store(fdroid, t["fdroid"]) or f'<span class="soon">{e(t["soon"])}</span>'
+    apk_btn = f'<a class="btn primary" href="{e(apk)}" {ext}>{e(t["apk"])}</a>' if apk else ""
+    android_btns = store(play, t["play"]) + store(fdroid, t["fdroid"]) + apk_btn or f'<span class="soon">{e(t["soon"])}</span>'
     ios_btns = store(appstore, t["appstore"]) + store(altstore, t["altstore"]) or f'<span class="soon">{e(t["soon"])}</span>'
-    android_text = t["android"][1] if not (play or fdroid) else ""
+    android_text = t["apk_hint"] if apk and not (play or fdroid) else t["android"][1] if not (play or fdroid) else ""
+    if apk and releases:
+        android_btns += f'<br><a class="small" href="{e(releases)}" {ext}>{e(t["apk_all"])}</a>'
     ios_text = t["ios"][1] if not (appstore or altstore) else ""
     road = "".join(f'<li class="rm rm-{s}"><span class="rm-st">{e(t["st"][s])}</span><div><h3>{e(h)}</h3><p>{e(p)}</p></div></li>' for s, h, p in ROADMAP[lang])
     faq = "".join(f'<details><summary>{e(qq)}</summary><p>{e(a)}</p></details>' for qq, a in t["faq"])
