@@ -1,0 +1,3 @@
+• Technische Aktualisierung: Die App wird jetzt ohne nachgeladene Fremdprogramme gebaut
+• Die neueste Version gibt es ab sofort direkt auf kopfwetter.app zum Herunterladen
+• Keine Änderungen an deinen Einträgen oder an der Bedienung

@@ -1,0 +1,3 @@
+• Technical update: the app is now built without downloading third-party programs during the build
+• The latest version can now be downloaded directly from kopfwetter.app
+• No changes to your entries or to how the app works
