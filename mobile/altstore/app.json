@@ -1,0 +1,28 @@
+{
+  "source": {
+    "name": "Kopfwetter",
+    "subtitle": "Stimmungstagebuch, Ende-zu-Ende-verschlüsselt",
+    "description": "Offizielle Quelle für Kopfwetter in AltStore PAL. Kopfwetter ist ein freies, Ende-zu-Ende-verschlüsseltes Stimmungstagebuch.",
+    "iconURL": "https://kopfwetter.app/static/icons/icon-512.png",
+    "website": "https://kopfwetter.app",
+    "tintColor": "#3F5E8C"
+  },
+  "app": {
+    "name": "Kopfwetter",
+    "bundleIdentifier": "app.kopfwetter",
+    "marketplaceID": "APPLE_ID_DER_APP",
+    "developerName": "Torsten Albrecht",
+    "subtitle": "Stimmungstagebuch, Ende-zu-Ende-verschlüsselt",
+    "localizedDescription": "Kopfwetter ist ein schlichtes Stimmungstagebuch, das nur du lesen kannst. Morgens kurz einchecken, abends auf den Tag zurückschauen – alles Weitere schaltest du bei Bedarf als Add-on dazu: Gefühle, Fragebögen (PHQ-9, GAD-7), Tabletten, Muster und Therapie. Dazu ein Krisenplan und ein Krisenmodus für schwere Phasen.\n\nEinträge werden auf dem Gerät verschlüsselt (AES-256-GCM, Argon2id); der Server sieht weder Inhalt noch Datum. Anmeldung mit Passwort und Zwei-Faktor-Code. Keine Werbung, kein Tracking. Freie Software (AGPL-3.0), Server selbst betreibbar. Deutsch und Englisch.\n\nKopfwetter ist kein Medizinprodukt und ersetzt keine Behandlung.",
+    "iconURL": "https://kopfwetter.app/static/icons/icon-512.png",
+    "tintColor": "#3F5E8C",
+    "category": "lifestyle",
+    "screenshots": [
+      "https://gitlab.com/kopfwetter/kopfwetter/-/raw/main/fastlane/metadata/android/de-DE/images/phoneScreenshots/1.png",
+      "https://gitlab.com/kopfwetter/kopfwetter/-/raw/main/fastlane/metadata/android/de-DE/images/phoneScreenshots/2.png",
+      "https://gitlab.com/kopfwetter/kopfwetter/-/raw/main/fastlane/metadata/android/de-DE/images/phoneScreenshots/3.png",
+      "https://gitlab.com/kopfwetter/kopfwetter/-/raw/main/fastlane/metadata/android/de-DE/images/phoneScreenshots/4.png",
+      "https://gitlab.com/kopfwetter/kopfwetter/-/raw/main/fastlane/metadata/android/de-DE/images/phoneScreenshots/6.png"
+    ]
+  }
+}

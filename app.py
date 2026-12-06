@@ -689,6 +689,25 @@ def index(request: Request):
     return app_page(request)
 
 
+# AltStore PAL: Quelle (source.json) und Apple-Pakete (ADP) aus ALTSTORE_DIR, gepflegt mit mobile/scripts/altstore.py.
+# ADP-Dateien müssen byte-genau und mit allen Unterordnern ausgeliefert werden; Dateien ohne Endung (signature) als Binärdaten.
+ALTSTORE_DIR = os.path.realpath(env("ALTSTORE_DIR", os.path.join(os.path.dirname(DB_PATH) or ".", "altstore")))
+_ALT_TYPES = {".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg"}
+
+
+@app.get("/altstore/{path:path}", include_in_schema=False)
+def altstore_file(path: str):
+    full = os.path.realpath(os.path.join(ALTSTORE_DIR, path))
+    if not path or not full.startswith(ALTSTORE_DIR + os.sep) or not os.path.isfile(full):
+        raise HTTPException(404, "Nicht gefunden.")
+    ext = os.path.splitext(full)[1].lower()
+    source = os.path.basename(full) == "source.json"
+    return FileResponse(full, media_type=_ALT_TYPES.get(ext, "application/octet-stream"), headers={
+        "Cache-Control": "no-cache" if source else "public, max-age=31536000, immutable",
+        "Access-Control-Allow-Origin": "*",
+    })
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(os.path.join(STATIC, "icons", "favicon.ico"), media_type="image/x-icon", headers={"Cache-Control": "public, max-age=604800"})

@@ -100,7 +100,7 @@ T = {
         "apps_lead": "Kopfwetter läuft im Browser auf jedem Gerät. Die Apps für Android und iOS folgen.",
         "web": ("Web-Version", "Im Browser auf Computer, Tablet und Handy. Mit Anmeldung und Zwei-Faktor-Code."),
         "android": ("Android", "Bald bei Google Play und F-Droid."), "ios": ("iPhone und iPad", "Bald im App Store."),
-        "soon": "Bald verfügbar", "play": "Bei Google Play", "fdroid": "Bei F-Droid", "appstore": "Im App Store",
+        "soon": "Bald verfügbar", "play": "Bei Google Play", "fdroid": "Bei F-Droid", "appstore": "Im App Store", "altstore": "AltStore PAL (EU)",
         "road_h": "Roadmap", "st": {"done": "Erledigt", "doing": "In Arbeit", "next": "Geplant"},
         "faq_h": "Fragen",
         "faq": [
@@ -152,7 +152,7 @@ T = {
         "apps_lead": "Kopfwetter runs in the browser on any device. Apps for Android and iOS are on their way.",
         "web": ("Web version", "In the browser on computer, tablet and phone. With sign-in and two-factor code."),
         "android": ("Android", "Coming soon to Google Play and F-Droid."), "ios": ("iPhone and iPad", "Coming soon to the App Store."),
-        "soon": "Coming soon", "play": "On Google Play", "fdroid": "On F-Droid", "appstore": "On the App Store",
+        "soon": "Coming soon", "play": "On Google Play", "fdroid": "On F-Droid", "appstore": "On the App Store", "altstore": "AltStore PAL (EU)",
         "road_h": "Roadmap", "st": {"done": "Done", "doing": "In progress", "next": "Planned"},
         "faq_h": "FAQ",
         "faq": [
@@ -180,6 +180,8 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
     app_url = escape(app_url)
     demo, blog, src = _https("DEMO_URL"), _https("BLOG_URL"), _https("SOURCE_URL")
     play, fdroid, appstore = _https("PLAY_URL"), _https("FDROID_URL"), _https("APPSTORE_URL")
+    alt_src = _https("ALTSTORE_SOURCE")            # URL der source.json → Link, der die Quelle in AltStore PAL öffnet
+    altstore = "https://altstore.io/source/" + alt_src.split("://", 1)[1] if alt_src else ""
     ext = 'rel="noopener noreferrer"'
     e = escape
 
@@ -197,9 +199,9 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
     addons = "".join(f'<li class="card{" planned" if a.get("planned") else ""}"><h3>{e(a[lang]["name"])}{badge(a)}</h3><p>{e(a[lang]["tagline"])}</p>'
                      f'<p><a href="{e(addon_url(slug, lang))}">{e(t["more"])}</a></p></li>' for slug, a in ADDON_INFO.items())
     android_btns = store(play, t["play"]) + store(fdroid, t["fdroid"]) or f'<span class="soon">{e(t["soon"])}</span>'
-    ios_btns = store(appstore, t["appstore"]) or f'<span class="soon">{e(t["soon"])}</span>'
+    ios_btns = store(appstore, t["appstore"]) + store(altstore, t["altstore"]) or f'<span class="soon">{e(t["soon"])}</span>'
     android_text = t["android"][1] if not (play or fdroid) else ""
-    ios_text = t["ios"][1] if not appstore else ""
+    ios_text = t["ios"][1] if not (appstore or altstore) else ""
     road = "".join(f'<li class="rm rm-{s}"><span class="rm-st">{e(t["st"][s])}</span><div><h3>{e(h)}</h3><p>{e(p)}</p></div></li>' for s, h, p in ROADMAP[lang])
     faq = "".join(f'<details><summary>{e(qq)}</summary><p>{e(a)}</p></details>' for qq, a in t["faq"])
     imprint, privacy, blog_l, src_l = t["foot"]

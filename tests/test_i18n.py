@@ -149,3 +149,39 @@ print(json.dumps({"path": [p.status_code, "Questionnaires" in p.text, "addon=fra
     o = json.loads(p.stdout.strip().splitlines()[-1])
     assert o == {"path": [200, True, True], "sub": [200, True, True], "unknown_sub_is_landing": True, "missing": 404,
                  "landing_links": True, "domain": "kopfwetter.test", "planned": [True, True, True]}
+
+
+def test_altstore_files():
+    """AltStore PAL: source.json als JSON, ADP-Dateien byte-genau als Binärdaten, kein Ausbruch aus dem Ordner; Link auf der Landingpage."""
+    import subprocess
+    tmp = tempfile.mkdtemp()
+    alt = os.path.join(tmp, "altstore")
+    os.makedirs(os.path.join(alt, "kopfwetter", "1.2.0", "variants"))
+    with open(os.path.join(alt, "source.json"), "w") as f:
+        f.write('{"name": "Kopfwetter", "apps": []}')
+    with open(os.path.join(alt, "kopfwetter", "1.2.0", "signature"), "wb") as f:
+        f.write(b"\x00\x01sig")
+    with open(os.path.join(alt, "kopfwetter", "1.2.0", "variants", "a.ipa"), "wb") as f:
+        f.write(b"PK\x03\x04")
+    with open(os.path.join(tmp, "geheim.txt"), "w") as f:
+        f.write("nein")
+    code = '''
+import json
+from fastapi.testclient import TestClient
+import app as server
+c = TestClient(server.app, base_url="https://kopfwetter.test").__enter__()
+s = c.get("/altstore/source.json"); g = c.get("/altstore/kopfwetter/1.2.0/signature"); i = c.get("/altstore/kopfwetter/1.2.0/variants/a.ipa")
+print(json.dumps({"source": [s.status_code, s.headers["content-type"].split(";")[0], s.json()["name"], s.headers["cache-control"]],
+  "sig": [g.status_code, g.headers["content-type"], g.content == b"\\x00\\x01sig"],
+  "ipa": [i.status_code, i.headers["content-type"]],
+  "escape": [c.get("/altstore/../geheim.txt").status_code, c.get("/altstore/%2e%2e/geheim.txt").status_code, c.get("/altstore/").status_code],
+  "landing": "https://altstore.io/source/kopfwetter.test/altstore/source.json" in c.get("/").text}))
+'''
+    e = {**os.environ, "ROOT": ROOT, "APP_SECRET": secrets.token_hex(32), "COOKIE_SECURE": "0", "DB_PATH": os.path.join(tmp, "a.db"),
+         "ALTSTORE_SOURCE": "https://kopfwetter.test/altstore/source.json"}
+    p = subprocess.run([sys.executable, "-c", code], env=e, capture_output=True, text=True, cwd=ROOT)
+    assert p.returncode == 0, p.stderr
+    o = json.loads(p.stdout.strip().splitlines()[-1])
+    assert o == {"source": [200, "application/json", "Kopfwetter", "no-cache"],
+                 "sig": [200, "application/octet-stream", True], "ipa": [200, "application/octet-stream"],
+                 "escape": [404, 404, 404], "landing": True}

@@ -2,7 +2,7 @@
 
 Die iOS-App wird in der GitLab-Pipeline auf den macOS-Runnern von GitLab gebaut (verfügbar über GitLab for Open Source).
 Auf dem Mac brauchst du weder Xcode noch ein Zertifikat – nur einen Browser, ein Terminal für `base64` und deinen
-Passwortmanager. Die Android-Anleitung steht in [android-release.md](android-release.md); Versionsnummern und Tags
+Passwortmanager. Für die Verteilung in der EU über AltStore PAL siehe [altstore-pal.md](altstore-pal.md). Die Android-Anleitung steht in [android-release.md](android-release.md); Versionsnummern und Tags
 funktionieren für beide Plattformen gleich.
 
 **Überblick**

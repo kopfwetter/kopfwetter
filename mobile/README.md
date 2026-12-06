@@ -52,7 +52,7 @@ Kurz: Debug-APK über den manuellen Job `android-debug`; Release mit `git tag -a
 
 Die iOS-App baut die Pipeline auf den macOS-Runnern von GitLab, mit fastlane für Signatur und TestFlight-Upload.
 Apple-Konto, API-Schlüssel, Zertifikate und Veröffentlichung: [`docs/ios-release.md`](../docs/ios-release.md).
-Ohne Apple-Konto prüft der manuelle Job `ios-simulator`, ob die App baut.
+Ohne Apple-Konto prüft der manuelle Job `ios-simulator`, ob die App baut. AltStore PAL (EU): [`docs/altstore-pal.md`](../docs/altstore-pal.md).
 
 ## Server-Einstellungen für die App
 
