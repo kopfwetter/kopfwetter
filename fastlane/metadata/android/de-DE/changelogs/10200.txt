@@ -1,0 +1,3 @@
+• Neu: Entsperren mit Fingerabdruck – einschalten unter Mehr → Sicherheit
+• Der Schlüssel bleibt geschützt auf diesem Gerät und wird ungültig, sobald neue Fingerabdrücke angelernt werden
+• Abbrechen führt jederzeit zum Passwort

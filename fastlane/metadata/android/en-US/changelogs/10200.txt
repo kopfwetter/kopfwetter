@@ -1,0 +1,3 @@
+• New: unlock with your fingerprint – turn it on under More → Security
+• The key stays protected on this device and becomes invalid as soon as new fingerprints are added
+• Cancel at any time to use your password instead
