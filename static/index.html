@@ -328,6 +328,34 @@
         <p class="hint" id="feelHint" hidden>Das klingt gerade sehr schwer. Du musst das nicht allein tragen: Die Telefonseelsorge ist rund um die Uhr erreichbar, kostenlos und anonym, unter 0800 111 0 111 oder 0800 111 0 222. In akuter Gefahr: 112.</p>
         <span class="msg" id="feel-msg" role="status"></span>
       </section>
+
+      <section class="card" id="jour-card" data-addon="journal" aria-labelledby="jourTitle">
+        <div class="fhead"><h2 id="jourTitle">Journal</h2><span class="small" id="jour-count"></span></div>
+        <ul class="jour-list" id="jour-today"></ul>
+        <div class="actions" id="jour-new-row"><button class="btn" id="jour-new" type="button">Neuer Eintrag</button></div>
+        <form class="form jour-form" id="jour-form" hidden autocomplete="off">
+          <p class="small jour-ctx" id="jour-ctx"></p>
+          <div class="jour-prompt" id="jour-prompt" hidden>
+            <span class="small">Impuls</span>
+            <p id="jour-prompt-text"></p>
+            <div class="actions"><button class="btn quiet" id="jour-prompt-use" type="button">Übernehmen</button><button class="btn quiet" id="jour-prompt-next" type="button">Anderer Impuls</button><button class="btn quiet" id="jour-prompt-hide" type="button">Ausblenden</button></div>
+          </div>
+          <label class="fl" for="jour-title">Überschrift <span class="small">(optional)</span></label>
+          <input id="jour-title" type="text" maxlength="120">
+          <label class="fl" for="jour-text">Was bewegt dich?</label>
+          <textarea id="jour-text" rows="10" maxlength="20000"></textarea>
+          <p class="small">Einfache Formatierung: **fett**, *kursiv*, Zeilen mit „- “ werden zur Liste. Wird beim Schreiben verschlüsselt gespeichert.</p>
+          <div class="jour-row">
+            <div class="feel-time"><label class="fl" for="jour-time">Uhrzeit</label><input id="jour-time" type="time" required></div>
+            <label class="check"><input type="checkbox" id="jour-private"> Nur für mich – kommt nicht in Berichte oder Freigaben</label>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="jour-save" type="submit">Fertig</button>
+            <button class="btn danger" id="jour-del" type="button" hidden>Löschen</button>
+            <span class="msg" id="jour-msg" role="status"></span>
+          </div>
+        </form>
+      </section>
       <section class="card" id="pm-card" aria-labelledby="pmTitle">
         <div class="fhead"><h2 id="pmTitle">Abend-Check-out</h2><span class="small" id="pm-time"></span></div>
         <div class="stack" id="pm-done" hidden>
@@ -462,6 +490,16 @@
         </div>
         <div class="chartbox" id="chart"></div>
       </section>
+      <section class="card" id="jour-arch" data-addon="journal" aria-labelledby="jourArchTitle">
+        <h2 id="jourArchTitle">Journal</h2>
+        <label class="fl" for="jour-q">Suchen</label>
+        <input id="jour-q" type="search" placeholder="Wörter aus Überschrift oder Text" autocomplete="off">
+        <p class="small">Die Suche läuft nur auf diesem Gerät. Der Server bekommt keinen Suchindex.</p>
+        <ul class="jour-arch" id="jour-arch-list"></ul>
+        <p class="small" id="jour-arch-empty" hidden>Noch keine Journal-Einträge.</p>
+        <button class="btn quiet wide" id="jour-arch-more" type="button" hidden>Ältere Einträge anzeigen</button>
+      </section>
+
       <section class="card" aria-labelledby="histTitle">
         <h2 id="histTitle">Verlauf</h2>
         <p class="small">Tippe auf einen Tag, um Check-in, Gefühle, Tabletten und Check-out mit Uhrzeit zu sehen.</p>

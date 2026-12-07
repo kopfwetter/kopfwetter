@@ -282,5 +282,21 @@
 "Mit Fingerabdruck entsperren": "Unlock with fingerprint",
 "Passwort zur Bestätigung": "Password to confirm",
 "Einschalten": "Turn on",
-"Ausschalten": "Turn off"
+"Ausschalten": "Turn off",
+"Neuer Eintrag": "New entry",
+"Impuls": "Prompt",
+"Übernehmen": "Use it",
+"Anderer Impuls": "Another prompt",
+"Ausblenden": "Hide",
+"Überschrift": "Title",
+"Was bewegt dich?": "What is on your mind?",
+"Einfache Formatierung: **fett**, *kursiv*, Zeilen mit „- “ werden zur Liste. Wird beim Schreiben verschlüsselt gespeichert.": "Simple formatting: **bold**, *italic*, lines starting with “- ” become a list. Saved encrypted while you write.",
+"Nur für mich – kommt nicht in Berichte oder Freigaben": "Just for me – never included in reports or shares",
+"Fertig": "Done",
+"Journal": "Journal",
+"Suchen": "Search",
+"Die Suche läuft nur auf diesem Gerät. Der Server bekommt keinen Suchindex.": "Search runs only on this device. The server never gets a search index.",
+"Noch keine Journal-Einträge.": "No journal entries yet.",
+"Ältere Einträge anzeigen": "Show older entries",
+"Wörter aus Überschrift oder Text": "Words from title or text"
 }

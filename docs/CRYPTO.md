@@ -52,7 +52,7 @@ ct        = AES-GCM(encKey, Klartext, AAD "kopfwetter-app/record/v1:" + id)
 | --- | --- | --- |
 | `entry` | Datum `YYYY-MM-DD` | Stimmung, Angst, Antrieb, Aktivitäten, Notiz |
 | `assess` | Kennung des Tests (enthält Datum und Typ) | Antworten, Punktwert, Zeitpunkt |
-| `item` | `med-…`, `dose-<Datum>-…`, `feel-<Datum>-…`, `crisis-<Datum>-…`, `sess-…`, `plan-crisis`, `prefs` | Medikament, Einnahme, Gefühl, Krisenmodus, Notiz, Krisenplan, Einstellungen (Add-ons) |
+| `item` | `med-…`, `dose-<Datum>-…`, `feel-<Datum>-…`, `crisis-<Datum>-…`, `jour-<Datum>-…`, `sess-…`, `plan-crisis`, `prefs` | Medikament, Einnahme, Gefühl, Krisenmodus, Journal-Eintrag, Notiz, Krisenplan, Einstellungen (Add-ons, Testfunktionen) |
 
 - **Kennung:** Sie ist deterministisch. Speichern überschreibt deshalb den Eintrag desselben Tages, ohne dass der Server das Datum kennt. Ohne `idKey` lässt sie sich nicht zurückrechnen.
 - **Vertauschen:** Die Kennung steckt in der AAD. Beim Laden prüft der Client außerdem, dass `HMAC(Art:Schlüssel)` aus dem entschlüsselten Inhalt wieder die Kennung ergibt. Ein Datensatz lässt sich so weder auf einen anderen Tag noch in eine andere Art verschieben.

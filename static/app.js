@@ -953,7 +953,7 @@
         : migrated ? $T`${migrated} Datensätze auf das neue Format umgestellt. Ende-zu-Ende verschlüsselt.` : $t("Ende-zu-Ende verschlüsselt. Nur du kannst deine Einträge lesen."));
     } catch (e) { if (e.status !== 401) setStatus(e.message); return; }
     current = todayIso(); loadForm(); renderAll(); TESTS.forEach((t) => t.overview()); renderSess();
-    loadAdmin(); focusAddonFromUrl();
+    loadAdmin(); focusAddonFromUrl(); labsFromUrl();
   }
 
   // ---------------------------------------------------------------- Bedienelemente
@@ -1092,7 +1092,7 @@
   const histOpen = new Set();
   function histDays() {
     const days = new Set(entries.keys());
-    items.forEach((i) => { if ((i.kind === "feel" && addonOn("feel")) || (i.kind === "dose" && addonOn("meds"))) days.add(i.date); });
+    items.forEach((i) => { if ((i.kind === "feel" && addonOn("feel")) || (i.kind === "dose" && addonOn("meds")) || (i.kind === "journal" && addonOn("journal"))) days.add(i.date); });
     return [...days].filter(Boolean).sort().reverse();
   }
   function histVal(e, key) {
@@ -1145,6 +1145,7 @@
       const drv = histVal(e, "drive"); drv.classList.add("k-drive");
       const d = el("span", "hd", fmtShort.format(parse(k)));
       if (e && e.note) d.append(el("span", "hnote", " ✎"));
+      if (addonOn("journal") && jourOn(k).length) d.append(el("span", "hnote", " ¶"));
       b.append(d, mood, anx, drv, histFeel(k), histMed(k));
       const det = el("div", "hdetail"); det.id = id; det.hidden = !histOpen.has(k);
       const fill = () => {
@@ -1166,7 +1167,7 @@
     more.textContent = $T`Ältere Tage anzeigen (${keys.length - histLimit} weitere)`;
   }
   $("hist-more").addEventListener("click", () => { histLimit += 60; renderHist(); });
-  function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); } }
+  function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); renderJourArch(); } }
 
   // ---------------------------------------------------------------- Sicherheitskopie
   function csv() {
@@ -1190,7 +1191,7 @@
   const EXPORT_FORMAT = "kopfwetter-export";
   const ENTRY_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const ASSESS_ID = /^[a-z0-9-]{8,40}$/;
-  const ITEM_ID_RE = /^(med-[a-z0-9]{8,16}|(dose|feel|crisis)-\d{4}-\d{2}-\d{2}-[a-z0-9]{8,16}|sess-[a-z0-9]{8,16}|plan-crisis|prefs)$/;
+  const ITEM_ID_RE = /^(med-[a-z0-9]{8,16}|(dose|feel|crisis|jour)-\d{4}-\d{2}-\d{2}-[a-z0-9]{8,16}|sess-[a-z0-9]{8,16}|plan-crisis|prefs)$/;
   const strip = (o, k) => { const c = { ...o }; delete c[k]; return c; };
   function fullExport() {
     const by = (a, b) => (a < b ? -1 : 1);
@@ -2236,7 +2237,209 @@
   });
 
   // ---------------------------------------------------------------- Tagesübersicht
-  function renderDay() { renderAm(); renderPm(); renderTimeline(); }
+  function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); }
+
+  // ---------------------------------------------------------------- Journal (Test-Add-on)
+  // Einträge als Items „jour-<Datum>-<zufällig>“: { kind:"journal", date, time, title, text, private, created, updated }.
+  // Mehrere pro Tag, laufend verschlüsselt gespeichert, Suche nur im Speicher dieses Geräts.
+  const JOUR_PROMPTS = [
+    "Was hat heute Kraft gekostet – und was hat Kraft gegeben?",
+    "Was war heute ein kleiner Moment, der okay war?",
+    "Was geht dir gerade im Kopf herum?",
+    "Was hättest du heute gebraucht?",
+    "Wofür bist du heute dankbar, auch wenn es klein ist?",
+    "Was hat dich heute geärgert oder verletzt?",
+    "Was würdest du einer Freundin in deiner Lage sagen?",
+    "Was hast du heute geschafft, auch wenn es nicht viel war?",
+    "Wie fühlt sich dein Körper gerade an?",
+    "Was möchtest du morgen anders machen – oder genauso?",
+    "Wovor hast du gerade Angst, und wie wahrscheinlich ist das wirklich?",
+    "Wer oder was hat dir heute gutgetan?",
+    "Was hast du heute vermieden, und warum?",
+    "Welcher Gedanke kam heute immer wieder?",
+    "Was brauchst du, um heute Abend gut zur Ruhe zu kommen?",
+    "Schreib drei Dinge auf, die du heute wahrgenommen hast: etwas Gehörtes, Gesehenes, Gespürtes.",
+  ];
+  let jourEdit = null, jourTimer = null, jourSaving = null, jourPromptIdx = -1, jourArchLimit = 40, jourOpenArch = new Set();
+  const jourAll = () => [...items.values()].filter((i) => i.kind === "journal");
+  const jourOn = (day) => jourAll().filter((j) => j.date === day).sort((a, b) => a.time.localeCompare(b.time));
+  const jourFirstLine = (j) => (j.text || "").split("\n").map((l) => l.replace(/^[-*>#\s]+/, "").replace(/\*+/g, "").trim()).find(Boolean) || "";
+  const jourHead = (j) => (j.title || "").trim() || jourFirstLine(j).slice(0, 60) || $t("Ohne Überschrift");
+  function jourExcerpt(j, n) {
+    const t = (j.text || "").replace(/\*+/g, "").replace(/^\s*-\s+/gm, "• ").replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n - 1) + "…" : t;
+  }
+  // Einfache Formatierung ohne innerHTML: Absätze, Listen mit „- “, **fett**, *kursiv*
+  function mdLite(text) {
+    const box = el("div", "md");
+    const inline = (parent, line) => {
+      const re = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g; let last = 0, m;
+      while ((m = re.exec(line))) {
+        if (m.index > last) parent.append(line.slice(last, m.index));
+        const tok = m[0]; parent.append(tok.startsWith("**") ? el("strong", null, tok.slice(2, -2)) : el("em", null, tok.slice(1, -1)));
+        last = m.index + tok.length;
+      }
+      if (last < line.length) parent.append(line.slice(last));
+    };
+    let para = null, list = null;
+    (text || "").split("\n").forEach((raw) => {
+      const line = raw.trimEnd();
+      if (/^\s*[-*•]\s+/.test(line)) {
+        para = null; if (!list) { list = el("ul"); box.append(list); }
+        const li = el("li"); inline(li, line.replace(/^\s*[-*•]\s+/, "")); list.append(li); return;
+      }
+      list = null;
+      if (!line.trim()) { para = null; return; }
+      if (!para) { para = el("p"); box.append(para); } else para.append(el("br"));
+      inline(para, line);
+    });
+    return box;
+  }
+  function jourContext(day) {
+    const e = entries.get(day), parts = [];
+    const v = (k, label) => { const x = dv(e, k); if (x != null) parts.push(label + " " + x); };
+    v("mood", $t("Stimmung")); v("anxiety", $t("Angst")); v("drive", $t("Antrieb"));
+    if (addonOn("feel")) { const fs = [...new Set(feelsOn(day).map((f) => feelLabel(f.name)))]; if (fs.length) parts.push($t("Gefühle: ") + fs.slice(0, 5).join(", ")); }
+    return parts.length ? (day === todayIso() ? $t("Heute: ") : deDate(day) + ": ") + parts.join(" · ") : "";
+  }
+  function jourItemButton(j, withDate, q) {
+    const b = el("button", "jour-item"); b.type = "button";
+    const t = el("span", "jt", withDate ? fmtShort.format(parse(j.date)) : j.time);
+    if (j.private) { t.append(el("br"), el("span", "lock small", $t("privat"))); b.title = $t("Nur für mich"); }
+    const h = el("span", "jh"); hl(h, jourHead(j), q);
+    const x = el("span", "jx"); hl(x, jourExcerpt(j, 220), q);
+    b.append(t, h, x); return b;
+  }
+  // Suchtreffer hervorheben (Textknoten + <mark>, kein innerHTML)
+  function hl(node, text, q) {
+    const terms = (q || "").toLocaleLowerCase().split(/\s+/).filter((w) => w.length > 1);
+    if (!terms.length) { node.append(text); return; }
+    const low = text.toLocaleLowerCase(); let i = 0;
+    while (i < text.length) {
+      let best = -1, len = 0;
+      terms.forEach((w) => { const p = low.indexOf(w, i); if (p !== -1 && (best === -1 || p < best)) { best = p; len = w.length; } });
+      if (best === -1) { node.append(text.slice(i)); break; }
+      if (best > i) node.append(text.slice(i, best));
+      node.append(el("mark", null, text.slice(best, best + len))); i = best + len;
+    }
+  }
+  function renderJourDay() {
+    if (!addonOn("journal")) return;
+    const ul = $("jour-today"), list = jourOn(current); ul.textContent = "";
+    list.forEach((j) => { const li = el("li"), b = jourItemButton(j, false); b.addEventListener("click", () => openJour(j)); li.append(b); ul.append(li); });
+    $("jour-count").textContent = list.length ? $T`${list.length} an diesem Tag` : "";
+    $("jour-new").disabled = readOnly;
+  }
+  function nextPrompt() {
+    let i; do { i = Math.floor(Math.random() * JOUR_PROMPTS.length); } while (JOUR_PROMPTS.length > 1 && i === jourPromptIdx);
+    jourPromptIdx = i; $("jour-prompt-text").textContent = $t(JOUR_PROMPTS[i]);
+  }
+  function openJour(j) {
+    if (readOnly) return;
+    if (jourEdit) flushJour();
+    jourEdit = j ? { ...j } : { kind: "journal", id: null, date: current, time: current === todayIso() ? nowHM() : "20:00", title: "", text: "", private: false };
+    $("jour-title").value = jourEdit.title || ""; $("jour-text").value = jourEdit.text || "";
+    $("jour-time").value = jourEdit.time; $("jour-private").checked = !!jourEdit.private;
+    $("jour-ctx").textContent = jourContext(jourEdit.date);
+    const del = $("jour-del"); del.hidden = !jourEdit.id; delete del.dataset.armed; del.textContent = $t("Löschen");
+    $("jour-prompt").hidden = !!(jourEdit.text || jourEdit.title); if (!$("jour-prompt").hidden) nextPrompt();
+    msg("jour-msg", "");
+    $("jour-form").hidden = false; $("jour-new-row").hidden = true;
+    if (jourEdit.date !== current) { current = jourEdit.date; setTab("today"); loadForm(); }
+    $("jour-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => $("jour-text").focus({ preventScroll: true }), 250);
+  }
+  function jourDirty() {
+    if (!jourEdit) return false;
+    return $("jour-title").value !== (jourEdit.title || "") || $("jour-text").value !== (jourEdit.text || "") ||
+      $("jour-time").value !== jourEdit.time || $("jour-private").checked !== !!jourEdit.private;
+  }
+  async function saveJour() {
+    clearTimeout(jourTimer); jourTimer = null;
+    if (!jourEdit || readOnly) return;
+    const title = $("jour-title").value.trim(), text = $("jour-text").value, time = $("jour-time").value || jourEdit.time;
+    if (!title && !text.trim()) return;                          // leer: nichts anlegen, nichts überschreiben
+    if (!jourDirty() && jourEdit.id) return;
+    const now = new Date().toISOString();
+    const obj = { ...jourEdit, kind: "journal", title, text, time, private: $("jour-private").checked, updated: now,
+      created: jourEdit.created || now, id: jourEdit.id || `jour-${jourEdit.date}-${rnd()}` };
+    msg("jour-msg", $t("Speichere …"));
+    const run = (async () => {
+      try {
+        await putItem(obj);
+        if (jourEdit && (jourEdit.id === obj.id || !jourEdit.id)) { jourEdit = { ...obj }; $("jour-del").hidden = false; }
+        msg("jour-msg", $T`Gespeichert ${nowHM()}`);
+        renderJourDay(); renderTimeline(); renderJourArch();
+      } catch (e) {
+        if (e.status !== 401) msg("jour-msg", $t("Nicht gespeichert – keine Verbindung? Der Text bleibt hier stehen, ich versuche es beim nächsten Tippen erneut."));
+      }
+    })();
+    jourSaving = run; await run;
+  }
+  function flushJour() { if (jourDirty()) saveJour(); }
+  ["jour-title", "jour-text"].forEach((id) => $(id).addEventListener("input", () => {
+    clearTimeout(jourTimer); jourTimer = setTimeout(saveJour, 1500);
+  }));
+  ["jour-time", "jour-private"].forEach((id) => $(id).addEventListener("change", () => saveJour()));
+  $("jour-new").addEventListener("click", () => openJour(null));
+  $("jour-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    await saveJour();
+    if (jourSaving) await jourSaving;
+    jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; renderJourDay();
+  });
+  $("jour-del").addEventListener("click", async () => {
+    const b = $("jour-del");
+    if (!jourEdit || !jourEdit.id) return;
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = $t("Wirklich löschen?"); return; }
+    try {
+      await dropItem(jourEdit.id); clearTimeout(jourTimer);
+      jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false;
+      renderJourDay(); renderTimeline(); renderJourArch();
+    } catch (e) { msg("jour-msg", $t("Löschen hat nicht geklappt: ") + e.message); }
+  });
+  $("jour-prompt-next").addEventListener("click", nextPrompt);
+  $("jour-prompt-hide").addEventListener("click", () => { $("jour-prompt").hidden = true; $("jour-text").focus(); });
+  $("jour-prompt-use").addEventListener("click", () => {
+    const p = $("jour-prompt-text").textContent;
+    if (!$("jour-title").value.trim()) $("jour-title").value = p;
+    else $("jour-text").value = p + "\n\n" + $("jour-text").value;
+    $("jour-prompt").hidden = true; $("jour-text").focus();
+    clearTimeout(jourTimer); jourTimer = setTimeout(saveJour, 1500);
+  });
+  window.addEventListener("pagehide", flushJour);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushJour(); });
+
+  function renderJourArch() {
+    if (!addonOn("journal")) return;
+    const q = $("jour-q").value.trim(), terms = q.toLocaleLowerCase().split(/\s+/).filter((w) => w.length > 1);
+    let list = jourAll().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    if (terms.length) list = list.filter((j) => { const hay = ((j.title || "") + "\n" + (j.text || "")).toLocaleLowerCase(); return terms.every((w) => hay.includes(w)); });
+    const ul = $("jour-arch-list"); ul.textContent = "";
+    list.slice(0, jourArchLimit).forEach((j) => {
+      const li = el("li"), b = jourItemButton(j, true, q), det = el("div", "jour-read"); det.hidden = !jourOpenArch.has(j.id);
+      const fill = () => {
+        det.textContent = "";
+        det.append(el("span", "small", deDate(j.date) + ", " + j.time + (j.private ? " · " + $t("nur für mich") : "")));
+        if (j.title) det.append(el("h3", "sub3", j.title));
+        det.append(mdLite(j.text));
+        const ctx = jourContext(j.date); if (ctx) det.append(el("p", "small", ctx));
+        if (!readOnly) { const ed = el("button", "btn", $t("Bearbeiten")); ed.type = "button"; ed.addEventListener("click", () => openJour(j)); det.append(ed); }
+      };
+      if (!det.hidden) fill();
+      b.setAttribute("aria-expanded", String(!det.hidden));
+      b.addEventListener("click", () => { const open = det.hidden; det.hidden = !open; b.setAttribute("aria-expanded", String(open));
+        if (open) { jourOpenArch.add(j.id); fill(); } else jourOpenArch.delete(j.id); });
+      li.append(b, det); ul.append(li);
+    });
+    $("jour-arch-empty").hidden = list.length > 0;
+    $("jour-arch-empty").textContent = q ? $t("Keine Treffer.") : $t("Noch keine Journal-Einträge.");
+    const more = $("jour-arch-more"); more.hidden = list.length <= jourArchLimit;
+    more.textContent = $T`Ältere Einträge anzeigen (${list.length - jourArchLimit} weitere)`;
+  }
+  let jourQTimer = null;
+  $("jour-q").addEventListener("input", () => { clearTimeout(jourQTimer); jourQTimer = setTimeout(() => { jourArchLimit = 40; renderJourArch(); }, 150); });
+  $("jour-arch-more").addEventListener("click", () => { jourArchLimit += 40; renderJourArch(); });
   function timelineRows(day) {
     const e = entries.get(day), rows = [];
     if (e && e.am) rows.push({ t: hmOf(e.am.at), k: hmOf(e.am.at) || "00:00", cls: "tl-am", title: $t("Morgen-Check-in"), text: amSummary(e.am) });
@@ -2247,6 +2450,8 @@
       md.doses.forEach((d) => { const x = md.extra.has(d.id);
         rows.push({ t: d.time, k: d.time, cls: "tl-dose" + (x ? " extra" : ""), title: $t("Tablette: ") + medLabel(d) + (x ? " · " + $t("zusätzlich") : ""), text: d.note }); });
     }
+    if (addonOn("journal")) jourOn(day).forEach((j) => rows.push({ t: j.time, k: j.time, cls: "tl-jour", title: $t("Journal: ") + jourHead(j) + (j.private ? " · " + $t("nur für mich") : ""),
+      text: jourExcerpt(j, 140), jour: j }));
     if (hasPm(e)) rows.push({ t: hmOf(e.pmAt), k: hmOf(e.pmAt) || "99:99", cls: "tl-pm", title: $t("Abend-Check-out"), text: pmSummary(e) + (e.note && pmSummary(e) !== e.note ? " · " + e.note : "") + (e.meds ? " · " + $t("Med.: ") + (MEDLABEL[e.meds] || e.meds) : "") });
     return rows.sort((a, b) => a.k.localeCompare(b.k));
   }
@@ -2255,9 +2460,9 @@
     rows.forEach((r) => {
       const li = el("li", "tl " + r.cls), time = el("span", "tl-t", r.t || "–"), body = el("div", "tl-b");
       body.append(el("b", null, r.title)); if (r.text) body.append(el("span", "tl-x", r.text));
-      if (editable && r.feel && !readOnly) {
+      if (editable && (r.feel || r.jour) && !readOnly) {
         const b = el("button", "tl-btn"); b.type = "button"; b.append(time, body);
-        b.title = $t("Bearbeiten"); b.addEventListener("click", () => openFeel(r.feel)); li.append(b);
+        b.title = $t("Bearbeiten"); b.addEventListener("click", () => (r.feel ? openFeel(r.feel) : openJour(r.jour))); li.append(b);
       } else li.append(time, body);
       ul.append(li);
     });
@@ -2492,7 +2697,28 @@
     { k: "meds", slug: "tabletten", name: $t("Tabletten"), text: $t("Medikamente mit Dosis und Zeiten, jede Einnahme mit einem Tipp.") },
     { k: "patterns", slug: "muster", name: $t("Muster"), text: $t("Jahresübersicht, Wochentage und Aktivitäten im Zusammenhang mit deiner Stimmung.") },
     { k: "therapy", slug: "therapie", name: $t("Therapie"), text: $t("Notizen für die nächste Sitzung und ein PDF-Bericht für die Therapie.") },
+    // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
+    { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
+  const labsOn = () => !!(items.get(PREFS_ID) || {}).labs;
+  async function setPrefs(patch) {
+    const cur = items.get(PREFS_ID) || { kind: "prefs", id: PREFS_ID, addons: addonState() };
+    await putItem({ ...cur, kind: "prefs", id: PREFS_ID, ...patch });
+  }
+  // ?labs=1 / ?labs=0: Testfunktionen für dieses Konto ein- oder ausschalten (gilt in App und Web)
+  async function labsFromUrl() {
+    const v = new URLSearchParams(location.search).get("labs");
+    if ((v !== "1" && v !== "0") || readOnly) return;
+    const on = v === "1";
+    if (labsOn() !== on) {
+      const patch = { labs: on };
+      if (!on) patch.addons = { ...addonState(), ...Object.fromEntries(ADDONS.filter((a) => a.labs).map((a) => [a.k, false])) };
+      try { await setPrefs(patch); renderAll(); } catch (e) { return; }
+    }
+    const u = new URL(location.href); u.searchParams.delete("labs"); history.replaceState(null, "", u);
+    setTab("more"); msg("addons-msg", on ? $t("Testfunktionen sind eingeschaltet. Sie erscheinen unten in der Liste.") : $t("Testfunktionen sind ausgeschaltet."));
+    $("addons-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   const PREFS_ID = "prefs";
   let addonBase = "";   // Domain der Infoseiten (ADDON_DOMAIN), z. B. kopfwetter.app -> https://gefuehle.kopfwetter.app
   let siteBase = "";
@@ -2500,7 +2726,7 @@
   function addonDefaults() {
     const all = [...items.values()];
     return { feel: all.some((i) => i.kind === "feel"), tests: assessments.size > 0, meds: all.some((i) => i.kind === "med" || i.kind === "dose"),
-      patterns: false, therapy: all.some((i) => i.kind === "sess") };
+      patterns: false, therapy: all.some((i) => i.kind === "sess"), journal: all.some((i) => i.kind === "journal") };
   }
   function addonState() { const p = items.get(PREFS_ID); return p && p.addons ? p.addons : addonDefaults(); }
   function addonOn(k) { return !!addonState()[k]; }
@@ -2515,9 +2741,11 @@
   function renderAddons() {
     const ul = $("addons"), st = addonState(); ul.textContent = "";
     ADDONS.forEach((a) => {
+      if (a.labs && !labsOn() && !st[a.k]) return;
       const li = el("li", "addon"); li.id = "addon-" + a.slug;
-      const t = el("div", "addon-text");
-      t.append(el("b", null, a.name), el("span", "small", a.text));
+      const t = el("div", "addon-text"), nm = el("b", null, a.name);
+      if (a.labs) nm.append(el("span", "labs", $t("Test")));
+      t.append(nm, el("span", "small", a.text));
       const more = el("a", "addon-more", $t("Mehr erfahren")); more.href = addonInfoUrl(a);
       if (/^https?:/.test(more.href) && (addonBase || P.native)) { more.target = "_blank"; more.rel = "noopener noreferrer"; }
       t.append(more);
@@ -2533,7 +2761,7 @@
     const next = { ...addonState(), [a.k]: !addonOn(a.k) };
     sw.disabled = true;
     try {
-      await putItem({ kind: "prefs", id: PREFS_ID, addons: next });
+      await setPrefs({ addons: next });
       renderAll(); if (a.k === "tests") TESTS.forEach((t) => t.overview()); if (a.k === "therapy") renderSess();
       msg("addons-msg", next[a.k] ? $T`${a.name} ist eingeschaltet.` : $T`${a.name} ist ausgeschaltet. Die Einträge bleiben erhalten.`);
     } catch (e) { if (e.status !== 401) msg("addons-msg", $t("Speichern hat nicht geklappt: ") + e.message); }

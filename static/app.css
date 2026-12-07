@@ -42,7 +42,7 @@ h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; mar
 .form { display: flex; flex-direction: column; gap: 10px; }
 .form p { margin: 0 0 6px; }
 .fl { font-weight: 700; }
-input[type="password"], input[type="text"], input[type="date"], textarea {
+input[type="password"], input[type="text"], input[type="search"], input[type="date"], textarea {
   font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%;
 }
 input[type="date"] { width: auto; height: 40px; padding: 6px 10px; background: var(--surface); }
@@ -491,7 +491,8 @@ body.danger-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- Add-ons: ausgeschaltet = ausgeblendet */
 body:not(.addon-feel) [data-addon="feel"], body:not(.addon-tests) [data-addon="tests"], body:not(.addon-meds) [data-addon="meds"],
-body:not(.addon-patterns) [data-addon="patterns"], body:not(.addon-therapy) [data-addon="therapy"] { display: none !important; }
+body:not(.addon-patterns) [data-addon="patterns"], body:not(.addon-therapy) [data-addon="therapy"],
+body:not(.addon-journal) [data-addon="journal"] { display: none !important; }
 .addons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .addon { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
 .addon:first-child { border-top: 0; padding-top: 0; }
@@ -510,3 +511,25 @@ body:not(.addon-patterns) [data-addon="patterns"], body:not(.addon-therapy) [dat
 .server-box { padding-top: 14px; padding-bottom: 14px; }
 .server-box .fhead { gap: 10px; flex-wrap: wrap; justify-content: flex-start; }
 .server-box .small-h { font-size: 1rem; margin: 0; }
+
+/* ---------------------------------------------------------------- Journal (Test-Add-on) */
+.jour-list, .jour-arch { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.jour-list > li + li, .jour-arch > li + li { border-top: 1px solid var(--line); }
+.jour-item { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 2px 10px; padding: 8px 4px; width: 100%; border-radius: 6px; }
+.jour-item:hover, .jour-item:focus-visible { background: var(--soft); }
+.jour-item:focus-visible { outline: 2px solid var(--accent); }
+.jour-item .jt { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.jour-item .jh { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jour-item .jx { grid-column: 2; color: var(--muted); font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jour-item .lock { color: var(--muted); font-weight: 400; }
+.jour-arch .jour-item { grid-template-columns: 6.6em minmax(0, 1fr); }
+.jour-arch mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.jour-read { padding: 4px 4px 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.jour-read .md p { margin: 0 0 .6em; } .jour-read .md ul { margin: 0 0 .6em; padding-left: 1.3em; }
+.jour-form textarea { min-height: 14em; line-height: 1.5; font: inherit; resize: vertical; }
+.jour-ctx { margin: 0; }
+.jour-prompt { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--soft); border-radius: 0 8px 8px 0; }
+.jour-prompt p { margin: 2px 0 6px; font-style: italic; }
+.jour-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
+.addon .labs { font-size: .72rem; font-weight: 600; background: var(--soft); color: var(--muted); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+.tl-jour .tl-b { border-left-style: dotted; }
