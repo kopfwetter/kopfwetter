@@ -37,6 +37,9 @@ html = html.replace('<meta name="referrer" content="no-referrer">',
   `<meta name="referrer" content="no-referrer">\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 html = html.replace('<script src="/static/app.js" defer></script>', '<script src="/static/native.js" defer></script>\n<script src="/static/app.js" defer></script>');
 html = html.replace('<link rel="manifest" href="/manifest.webmanifest">\n', "");
+// Kopfwetter Labs (KW_LABS=1, CI-Job android-labs): Testfunktionen ab Werk sichtbar, ohne ?labs=1
+const labs = process.env.KW_LABS === "1";
+if (labs) html = html.replace('<meta name="referrer" content="no-referrer">', '<meta name="referrer" content="no-referrer">\n<meta name="kw-labs" content="1">');
 if (!html.includes("/static/native.js")) { console.error("index.html: app.js-Einbindung nicht gefunden."); process.exit(1); }
 writeFileSync(join(www, "index.html"), html);
 
@@ -60,4 +63,4 @@ const en = html.split(/(<[^>]+>)/).map((part) => {
 }).join("").replace('<script src="/static/i18n.js" defer></script>', '<script src="/static/i18n/en.js" defer></script>\n<script src="/static/i18n.js" defer></script>');
 writeFileSync(join(www, "en.html"), en);
 if (missing.length) console.warn("en.html: ohne Übersetzung: " + missing.slice(0, 10).join("; "));
-console.log(`www/ gebaut. Server: ${server}`);
+console.log(`www/ gebaut. Server: ${server}${labs ? " (Kopfwetter Labs)" : ""}`);

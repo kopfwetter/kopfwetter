@@ -100,6 +100,31 @@ android-release:
       dotenv: release.env
     expire_in: never
 
+# Kopfwetter Labs: eigene Test-App (app.kopfwetter.labs) mit eingeschalteten Testfunktionen, läuft neben der
+# normalen App. Bei jedem Push auf den Branch „labs“; der Branch muss geschützt sein, sonst fehlen die
+# Keystore-Variablen. Kein Release, kein F-Droid, kein Store. Anleitung: docs/labs.md
+android-labs:
+  extends: .android
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "labs" && $KW_KEYSTORE_FILE'
+  variables:
+    KW_LABS: "1"
+  script:
+    - |
+      if base64 -d "$KW_KEYSTORE_FILE" > /tmp/kw-release.jks 2>/dev/null && [ -s /tmp/kw-release.jks ]; then
+        export KW_KEYSTORE_FILE=/tmp/kw-release.jks
+      fi
+    # Jede Pipeline bekommt einen höheren versionCode, damit Android das Update über die vorige Labs-Version installiert
+    - BASE=$(sed -n 's/^versionName=//p' ../version.properties | tr -d '\r')
+    - export KW_VERSION_NAME="$BASE-labs.$CI_PIPELINE_IID" KW_VERSION_CODE="$CI_PIPELINE_IID"
+    - ./gradlew --no-daemon assembleLabs
+    - cp app/build/outputs/apk/labs/app-labs.apk "$CI_PROJECT_DIR/kopfwetter-labs.apk"
+    - cd "$CI_PROJECT_DIR" && sha256sum kopfwetter-labs.apk && echo "Version $KW_VERSION_NAME ($KW_VERSION_CODE)"
+  artifacts:
+    name: kopfwetter-labs-$CI_PIPELINE_IID
+    paths: [kopfwetter-labs.apk]
+    expire_in: 90 days
+
 # Legt unter Deploy → Releases eine Seite mit Download-Links an. Feste Adresse für F-Droid (Reproducible Builds):
 # $CI_PROJECT_URL/-/releases/vX.Y.Z/downloads/kopfwetter-X.Y.Z.apk
 android-gitlab-release:

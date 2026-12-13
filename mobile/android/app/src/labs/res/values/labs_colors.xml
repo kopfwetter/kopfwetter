@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bernstein statt Blau: die Test-App ist auf dem Startbildschirm sofort von der normalen App zu unterscheiden. -->
+    <color name="kw_labs_icon_background">#E8A33D</color>
+</resources>

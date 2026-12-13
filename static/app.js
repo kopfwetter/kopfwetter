@@ -2700,7 +2700,9 @@
     // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
     { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
-  const labsOn = () => !!(items.get(PREFS_ID) || {}).labs;
+  // Kopfwetter Labs (eigene Test-App) bringt die Testfunktionen ab Werk mit, sonst entscheidet das Konto (?labs=1)
+  const BUILD_LABS = !!document.querySelector('meta[name="kw-labs"][content="1"]');
+  const labsOn = () => BUILD_LABS || !!(items.get(PREFS_ID) || {}).labs;
   async function setPrefs(patch) {
     const cur = items.get(PREFS_ID) || { kind: "prefs", id: PREFS_ID, addons: addonState() };
     await putItem({ ...cur, kind: "prefs", id: PREFS_ID, ...patch });
@@ -2712,7 +2714,6 @@
     const on = v === "1";
     if (labsOn() !== on) {
       const patch = { labs: on };
-      if (!on) patch.addons = { ...addonState(), ...Object.fromEntries(ADDONS.filter((a) => a.labs).map((a) => [a.k, false])) };
       try { await setPrefs(patch); renderAll(); } catch (e) { return; }
     }
     const u = new URL(location.href); u.searchParams.delete("labs"); history.replaceState(null, "", u);
@@ -2729,10 +2730,13 @@
       patterns: false, therapy: all.some((i) => i.kind === "sess"), journal: all.some((i) => i.kind === "journal") };
   }
   function addonState() { const p = items.get(PREFS_ID); return p && p.addons ? p.addons : addonDefaults(); }
-  function addonOn(k) { return !!addonState()[k]; }
+  // Test-Add-ons wirken nur, wo Testfunktionen an sind (Kopfwetter Labs oder ?labs=1). In Labs eingeschaltet,
+  // tauchen sie so nicht ungefragt in der normalen App auf; die Einstellung bleibt trotzdem gespeichert.
+  const addonVisible = (a, st) => !!st[a.k] && (!a.labs || labsOn());
+  function addonOn(k) { const a = ADDONS.find((x) => x.k === k); return a ? addonVisible(a, addonState()) : !!addonState()[k]; }
   function applyAddons() {
     const st = addonState();
-    ADDONS.forEach((a) => document.body.classList.toggle("addon-" + a.k, !!st[a.k]));
+    ADDONS.forEach((a) => document.body.classList.toggle("addon-" + a.k, addonVisible(a, st)));
   }
   function addonInfoUrl(a) {
     if (addonBase) return `https://${a.slug}.${addonBase}/`;
@@ -2741,7 +2745,7 @@
   function renderAddons() {
     const ul = $("addons"), st = addonState(); ul.textContent = "";
     ADDONS.forEach((a) => {
-      if (a.labs && !labsOn() && !st[a.k]) return;
+      if (a.labs && !labsOn()) return;
       const li = el("li", "addon"); li.id = "addon-" + a.slug;
       const t = el("div", "addon-text"), nm = el("b", null, a.name);
       if (a.labs) nm.append(el("span", "labs", $t("Test")));

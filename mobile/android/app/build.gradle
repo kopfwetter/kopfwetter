@@ -52,6 +52,14 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // Kopfwetter Labs: eigene App (app.kopfwetter.labs) neben der normalen, mit eingeschalteten Testfunktionen.
+        // Name und Icon aus src/labs/res. Wird nur vom CI-Job android-labs gebaut (./gradlew assembleLabs),
+        // nie veröffentlicht. Release-Build, F-Droid und Reproducible Builds bleiben davon unberührt.
+        labs {
+            initWith release
+            applicationIdSuffix ".labs"
+            matchingFallbacks = ['release']
+        }
     }
 }
 
