@@ -124,6 +124,7 @@ android-labs:
     name: kopfwetter-labs-$CI_PIPELINE_IID
     paths: [kopfwetter-labs.apk]
     expire_in: 90 days
+    access: developer
 
 # Legt unter Deploy → Releases eine Seite mit Download-Links an. Feste Adresse für F-Droid (Reproducible Builds):
 # $CI_PROJECT_URL/-/releases/vX.Y.Z/downloads/kopfwetter-X.Y.Z.apk
