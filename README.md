@@ -1,93 +1,96 @@
-# Kopfwetter – Stimmungstagebuch (selbst gehostet)
+**English** · [Deutsch](README.de.md)
 
-Tägliches Stimmungstagebuch: Stimmung, Angst, Antrieb (je 1–10), Aktivitäten, Medikamente und eine Notiz,
-dazu ein 30-Tage-Verlauf, eine Historie und eine CSV-Sicherheitskopie.
-FastAPI + SQLite in einem Container, **mit mehreren Konten, Registrierung mit Freigabe, 2-Faktor-Login und Ende-zu-Ende-Verschlüsselung**.
+# Kopfwetter – mood diary (self-hosted)
 
-> **Kein Medizinprodukt.** Kopfwetter ist ein Tagebuch und ersetzt keine Diagnose oder Behandlung. In einer Krise: Telefonseelsorge 0800 111 0 111 oder 0800 111 0 222, Notruf 112.
+Daily mood diary: mood, anxiety, drive (each 1–10), activities, medication and a note,
+plus a 30-day chart, a history and a CSV backup.
+FastAPI + SQLite in one container, **with multiple accounts, registration with approval, two-factor login and end-to-end encryption**.
 
-**Weitere Dokumente:** [Kryptografie und Bedrohungsmodell](docs/CRYPTO.md) · [Sicherheitslücken melden](SECURITY.md) · [Mitmachen](CONTRIBUTING.md) · [Lizenzen Dritter](THIRD_PARTY_NOTICES.md) · [Release-Checkliste](docs/RELEASE-CHECKLIST.md)
+> **Not a medical device.** Kopfwetter is a diary and does not replace diagnosis or treatment. In a crisis in Germany: Telefonseelsorge 0800 111 0 111 or 0800 111 0 222, emergency number 112. In other countries: [findahelpline.com](https://findahelpline.com).
+
+**More documents:** [Cryptography and threat model](docs/CRYPTO.md) · [Reporting security issues](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Third-party licences](THIRD_PARTY_NOTICES.md) · [Release checklist](docs/RELEASE-CHECKLIST.md)
 
 
-**Repositories:** die App (dieses Repository, AGPL-3.0) und **kopfwetter/crypto** mit Spezifikation, Testvektoren und Entwürfen für Teilen und Post-Quanten-Kryptografie (Apache-2.0).
-## Sicherheitsmodell
+**Repositories:** the app (this repository, AGPL-3.0) and **kopfwetter/crypto** with the specification, test vectors and drafts for sharing and post-quantum cryptography (Apache-2.0).
+
+## Security model
 
 | | |
 |---|---|
-| **Anmeldung** | Passwort **und** 6-stelliger Code aus einer Authenticator-App (TOTP). Ein Code gilt nur einmal (Replay-Schutz). Dazu gibt es 10 Wiederherstellungscodes für den Fall, dass das Handy weg ist. |
-| **Brute Force** | Nach 5 Fehlversuchen ist die Anmeldung 15 Minuten gesperrt. |
-| **Verschlüsselung** | Alle Inhalte sind im Browser mit einem zufälligen **Datenschlüssel** (AES-256-GCM) verschlüsselt, **bevor** sie gesendet werden. Der Server speichert den Datenschlüssel nur verpackt: mit einem Schlüssel aus dem Passwort (Argon2id mit 64 MiB, dann HKDF) und optional mit dem Wiederherstellungsschlüssel. |
-| **Metadaten** | Alle Inhalte liegen in einer Tabelle mit zufällig wirkenden Kennungen (HMAC) und sind auf feste Größen aufgefüllt. Der Server sieht weder Datum noch Art eines Datensatzes noch die Länge einer Notiz. |
-| **Sperre** | Nach 5, 15 oder 60 Minuten ohne Nutzung oder beim Schließen sperrt sich die App. Entsperrt wird mit dem Passwort. |
-| **Wiederherstellung** | Ein Wiederherstellungsschlüssel (160 Bit, 32 Zeichen) kann zusammen mit dem zweiten Faktor ein neues Passwort setzen. Der Server speichert nur einen Argon2id-Hash davon und den verpackten Datenschlüssel. |
-| **Passwort** | Das Passwort selbst erreicht den Server nie. Er bekommt nur einen davon abgeleiteten Login-Schlüssel und speichert davon einen Argon2id-Hash. |
-| **2FA-Geheimnis** | liegt verschlüsselt in der DB (Schlüssel aus `APP_SECRET`). |
-| **Sitzung** | `__Host-`-Cookie mit HttpOnly, Secure und SameSite=Strict, gültig 12 h. Die Datenbank kennt nur den Hash des Tokens. |
-| **Browser-Härtung** | Strikte CSP (nur eigene Skripte, keine externen Quellen; `wasm-unsafe-eval` nur für Argon2), HSTS, kein Framing, CSRF-Schutz über Header- und Origin-Prüfung. |
-| **Container** | read-only, alle Capabilities entfernt, `no-new-privileges`, Port nur auf 127.0.0.1. |
+| **Sign-in** | Password **and** a 6-digit code from an authenticator app (TOTP). Each code is valid only once (replay protection). There are also 10 recovery codes in case your phone is gone. |
+| **Brute force** | After 5 failed attempts sign-in is locked for 15 minutes. |
+| **Encryption** | All content is encrypted in the browser with a random **data key** (AES-256-GCM) **before** it is sent. The server only stores the data key wrapped: with a key derived from the password (Argon2id with 64 MiB, then HKDF) and optionally with the recovery key. |
+| **Metadata** | All content lives in one table with random-looking identifiers (HMAC) and is padded to fixed sizes. The server sees neither the date nor the type of a record nor the length of a note. |
+| **Lock** | After 5, 15 or 60 minutes of inactivity or on closing, the app locks. It is unlocked with the password. |
+| **Recovery** | A recovery key (160 bits, 32 characters) together with the second factor can set a new password. The server only stores an Argon2id hash of it and the wrapped data key. |
+| **Password** | The password itself never reaches the server. It only receives a login key derived from it and stores an Argon2id hash of that. |
+| **2FA secret** | Stored encrypted in the DB (key from `APP_SECRET`). |
+| **Session** | `__Host-` cookie with HttpOnly, Secure and SameSite=Strict, valid for 12 h. The database only knows the token's hash. |
+| **Browser hardening** | Strict CSP (own scripts only, no external sources; `wasm-unsafe-eval` only for Argon2), HSTS, no framing, CSRF protection via header and origin checks. |
+| **Container** | read-only, all capabilities dropped, `no-new-privileges`, port on 127.0.0.1 only. |
 
-Was der Server **trotzdem sieht**: wie viele Datensätze es gibt, ihre Größenklasse und den Zeitpunkt deiner letzten Anmeldung. Details in [docs/CRYPTO.md](docs/CRYPTO.md).
+What the server **still sees**: how many records there are, their size class and the time of your last sign-in. Details in [docs/CRYPTO.md](docs/CRYPTO.md).
 
-> ⚠️ **Passwort vergessen und kein Wiederherstellungsschlüssel = Einträge verloren.** Niemand, auch kein Admin, kann
-> sie dann wiederherstellen. Die App erinnert nach dem Login daran, einen Wiederherstellungsschlüssel anzulegen
-> (Bereich „Sicherheit“). Mit ihm und dem Code aus der Authenticator-App (oder einem der zehn Wiederherstellungscodes)
-> setzt man unter „Passwort vergessen?“ ein neues Passwort. Die Einträge bleiben dabei unverändert.
+> ⚠️ **Forgotten password and no recovery key = entries lost.** Nobody, not even an admin, can
+> restore them then. After sign-in the app reminds you to create a recovery key
+> ("Security" section). With it and the code from the authenticator app (or one of the ten recovery codes)
+> you can set a new password under "Forgot password?". The entries stay unchanged.
 
-## Einrichtung
+## Setup
 
 ```bash
 cp .env.example .env
-# APP_SECRET und SETUP_TOKEN eintragen:
+# enter APP_SECRET and SETUP_TOKEN:
 openssl rand -hex 32      # -> APP_SECRET
 openssl rand -base64 24   # -> SETUP_TOKEN
-mkdir -p data && chown 1000:1000 data     # Podman rootless: stattdessen ./data:/data:U im Volume
-docker compose up -d --build              # oder: podman compose up -d --build
+mkdir -p data && chown 1000:1000 data     # rootless Podman: use ./data:/data:U in the volume instead
+docker compose up -d --build              # or: podman compose up -d --build
 ```
 
-1. Öffne die Seite über **HTTPS**. Die Verschlüsselung im Browser braucht einen sicheren Kontext, für Tests geht auch `http://localhost`.
-2. **Erstes Konto:** Benutzername, Passwort und Einrichtungscode (`SETUP_TOKEN`) eingeben, QR-Code scannen und mit dem ersten Code bestätigen. Dieses Konto ist Admin und sofort aktiv.
-3. Speichere die Wiederherstellungscodes.
-4. Leere danach `SETUP_TOKEN` in der `.env` und führe `docker compose up -d` aus.
+1. Open the page over **HTTPS**. Encryption in the browser needs a secure context; for testing `http://localhost` also works.
+2. **First account:** enter username, password and setup code (`SETUP_TOKEN`), scan the QR code and confirm with the first code. This account is an admin and active immediately.
+3. Save the recovery codes.
+4. Then clear `SETUP_TOKEN` in `.env` and run `docker compose up -d`.
 
-## Konten und Registrierung
+## Accounts and registration
 
-- **Registrieren:** Jeder kann mit Benutzername, Passwort und Pflicht-2FA ein Konto anlegen (`REGISTRATION_OPEN=1`).
-- **Freigabe:** Neue Konten sind erst nutzbar, wenn ein Admin sie im Bereich „Verwaltung“ freigibt (`REQUIRE_APPROVAL=1`). Nicht freigegebene Konten verschwinden nach `PENDING_DAYS` Tagen.
-- **Verwaltung (Admins):** freigeben, ablehnen, sperren, entsperren, zum Admin machen, löschen. Admins sehen **keine** Einträge anderer Konten, denn die sind mit deren Passwort verschlüsselt.
-- **Selbst löschen:** Jedes Konto kann sich unter „Sicherheit“ mit Passwort und Code selbst löschen, inklusive aller Einträge.
-- **Schutz vor Missbrauch:** höchstens 5 Registrierungen pro Stunde und IP-Adresse, höchstens 20 Anmeldeversuche pro 15 Minuten und IP-Adresse, 15 Minuten Sperre nach 5 Fehlversuchen pro Konto, Obergrenzen `MAX_USERS` und `MAX_PENDING`.
-- **Kein Ausforschen von Namen:** Bei der Anmeldung lässt sich nicht erkennen, ob ein Benutzername existiert. Bei der Registrierung ist das unvermeidbar („schon vergeben“).
+- **Registration:** anyone can create an account with username, password and mandatory 2FA (`REGISTRATION_OPEN=1`).
+- **Approval:** new accounts can only be used once an admin approves them in the "Administration" section (`REQUIRE_APPROVAL=1`). Unapproved accounts disappear after `PENDING_DAYS` days.
+- **Administration (admins):** approve, reject, lock, unlock, make admin, delete. Admins see **no** entries of other accounts, because those are encrypted with their passwords.
+- **Self-deletion:** every account can delete itself under "Security" with password and code, including all entries.
+- **Abuse protection:** at most 5 registrations per hour and IP address, at most 20 sign-in attempts per 15 minutes and IP address, 15-minute lock after 5 failed attempts per account, limits `MAX_USERS` and `MAX_PENDING`.
+- **No username probing:** at sign-in there is no way to tell whether a username exists. At registration this is unavoidable ("already taken").
 
-### Impressum, Datenschutzerklärung, Einwilligung
+### Legal notice, privacy policy, consent
 
-Die App bringt beide Seiten mit: **`/impressum`** und **`/datenschutz`**. Sie werden aus deinen Angaben in der `.env` erzeugt
-(`OPERATOR_NAME`, `OPERATOR_STREET`, `OPERATOR_CITY`, `OPERATOR_EMAIL`, optional `OPERATOR_PHONE`, `HOSTER`, `USE_CLOUDFLARE`,
-`BACKUP_RETENTION_DAYS`, `SUPERVISORY_AUTHORITY`). Fehlt eine Pflichtangabe, steht auf der Seite ein gelb markierter Platzhalter,
-und beim Start erscheint ein Hinweis im Log. Die Texte stehen in `legal.py`.
+The app ships both pages: **`/impressum`** (legal notice) and **`/datenschutz`** (privacy policy). They are generated from your details in `.env`
+(`OPERATOR_NAME`, `OPERATOR_STREET`, `OPERATOR_CITY`, `OPERATOR_EMAIL`, optionally `OPERATOR_PHONE`, `HOSTER`, `USE_CLOUDFLARE`,
+`BACKUP_RETENTION_DAYS`, `SUPERVISORY_AUTHORITY`). If a mandatory detail is missing, the page shows a placeholder highlighted in yellow,
+and a notice appears in the log on startup. The texts are in `legal.py`.
 
-Bei der Registrierung muss jede Person **ausdrücklich in die Speicherung ihrer Gesundheitsdaten einwilligen**
-(Art. 9 Abs. 2 lit. a DSGVO). Zeitpunkt und Version der Datenschutzerklärung werden zum Nachweis am Konto gespeichert
-(`consent_at`, `consent_version`). Der Widerruf erfolgt über „Konto löschen“. Wenn du die Erklärung inhaltlich änderst,
-erhöhe `PRIVACY_VERSION` in `legal.py`.
+At registration, everyone must **explicitly consent to the storage of their health data**
+(Art. 9(2)(a) GDPR). The time and the version of the privacy policy are stored with the account as proof
+(`consent_at`, `consent_version`). Consent is withdrawn via "Delete account". If you change the substance of the policy,
+increase `PRIVACY_VERSION` in `legal.py`.
 
-Die App schreibt keine Zugriffsprotokolle (`--no-access-log`). IP-Adressen liegen nur für die Rate-Limits bis zu einer Stunde im Arbeitsspeicher.
+The app writes no access logs (`--no-access-log`). IP addresses are only kept in memory for up to an hour for rate limiting.
 
-Bitte prüfe vor dem Livegang:
-- **Auftragsverarbeitungsverträge** mit deinem Hoster und mit Cloudflare abschließen (bei beiden im Kundenkonto möglich).
-- Die Erklärung beschreibt Cloudflare nur dann, wenn `USE_CLOUDFLARE=1` gesetzt ist.
-- Das ist eine sorgfältige Vorlage, **keine Rechtsberatung**. Bei offener Registrierung für Gesundheitsdaten lohnt sich ein Blick von Fachleuten.
+Please check before going live:
+- Conclude **data processing agreements** with your hoster and with Cloudflare (possible in the customer account with both).
+- The policy only describes Cloudflare if `USE_CLOUDFLARE=1` is set.
+- This is a carefully written template, **not legal advice**. With open registration for health data, having experts look at it is worthwhile.
 
-### Rechtliches bei offener Registrierung
+### Legal aspects of open registration
 
-Sobald andere Menschen Konten anlegen, bist du **Verantwortlicher im Sinne der DSGVO**, und es geht um Gesundheitsdaten (Art. 9 DSGVO).
-Die Einträge sind zwar Ende-zu-Ende verschlüsselt, aber Benutzernamen, Zeitpunkte und IP-Adressen in Logs sind personenbezogen.
-Impressum und Datenschutzerklärung sind eingebaut (siehe oben). Wer eigene Seiten nutzen will, setzt `PRIVACY_URL` und `IMPRINT_URL`.
-und solltest das Projekt nicht als medizinisches Angebot darstellen. Das ist keine Rechtsberatung. Lass dich im Zweifel beraten.
+As soon as other people create accounts, you are the **controller within the meaning of the GDPR**, and health data is involved (Art. 9 GDPR).
+The entries are end-to-end encrypted, but usernames, timestamps and IP addresses in logs are personal data.
+Legal notice and privacy policy are built in (see above). To use your own pages, set `PRIVACY_URL` and `IMPRINT_URL`.
+Don't present the project as a medical service. This is not legal advice. Get advice if in doubt.
 
-## Ins Netz stellen (Cloudflare Tunnel)
+## Going online (Cloudflare Tunnel)
 
 ```yaml
-# cloudflared config.yml – alle Adressen zeigen auf denselben Container
+# cloudflared config.yml – all addresses point to the same container
 ingress:
   - hostname: kopfwetter.app
     service: http://localhost:8085
@@ -110,324 +113,310 @@ ingress:
   - service: http_status:404
 ```
 
-Jeder Hostname braucht außerdem einen DNS-Eintrag auf den Tunnel, z. B.
-`cloudflared tunnel route dns <tunnel> muster.kopfwetter.app`. Danach `sudo systemctl restart cloudflared`.
+Each hostname also needs a DNS record pointing to the tunnel, e.g.
+`cloudflared tunnel route dns <tunnel> muster.kopfwetter.app`. Then `sudo systemctl restart cloudflared`.
 
-- Setze **kein** `httpHostHeader`, denn die App vergleicht `Origin` mit `Host`.
-- Optional als zusätzliche Schicht: eine **Cloudflare-Access**-Policy nur für deine E-Mail. Dann muss ein Angreifer zuerst an Cloudflare vorbei und danach noch Passwort und 2FA überwinden.
-- Mit anderem Reverse Proxy (Caddy, Traefik): TLS dort terminieren und `X-Forwarded-*` setzen.
+- Do **not** set `httpHostHeader`, because the app compares `Origin` with `Host`.
+- Optionally, as an extra layer: a **Cloudflare Access** policy for your email only. Then an attacker first has to get past Cloudflare and then still defeat password and 2FA.
+- With another reverse proxy (Caddy, Traefik): terminate TLS there and set `X-Forwarded-*`.
 
-## Landingpage und Web-App
+## Landing page and web app
 
-Ein Container, zwei Adressen:
+One container, two addresses:
 
-- **`kopfwetter.app`** zeigt die Landingpage mit Funktionen, Sicherheit, Apps, Roadmap und Fragen (`landing.py`,
-  `static/landing.css`, ohne JavaScript). Impressum und Datenschutz liegen auf beiden Adressen.
-- **`web.kopfwetter.app`** zeigt die Web-App. Dafür in der `.env` `WEB_URL=https://web.kopfwetter.app` setzen und im
-  Cloudflare-Tunnel einen zweiten öffentlichen Hostnamen `web.kopfwetter.app` auf **denselben Dienst** zeigen lassen
-  (den Host-Header nicht umschreiben). `kopfwetter.app/app` leitet dann dauerhaft dorthin um.
-- **`SITE_URL=https://kopfwetter.app`** setzt das Ziel des Links „Über Kopfwetter“ in der App.
-- Ohne `WEB_URL` liegt die App unter `/app` (praktisch zum Selbsthosten mit nur einer Adresse).
-- Die API bleibt auf beiden Adressen unter `/api`. Die iOS-/Android-Apps müssen nicht geändert werden.
-- Anmeldung und Schlüssel im Browser gelten pro Adresse: Nach dem Umzug auf `web.` meldet man sich dort einmal neu an.
-- Auf einer Demo-Instanz (`DEMO_MODE=1`) führt `/` direkt zur App.
-- **Links auf der Landingpage** kommen aus der `.env` und erscheinen nur, wenn sie gesetzt sind: `DEMO_URL`, `BLOG_URL`,
-  `SOURCE_URL` (Quellcode), `PLAY_URL`, `FDROID_URL`, `APPSTORE_URL`. Ohne Store-Links steht dort „Bald verfügbar“.
-- **Roadmap und Texte** stehen in `landing.py` (Deutsch und Englisch). Die Bildschirmfotos in `static/landing/` stammen aus der Demo.
+- **`kopfwetter.app`** shows the landing page with features, security, apps, roadmap and FAQ (`landing.py`,
+  `static/landing.css`, no JavaScript). Legal notice and privacy policy are available on both addresses.
+- **`web.kopfwetter.app`** shows the web app. For that, set `WEB_URL=https://web.kopfwetter.app` in `.env` and in the
+  Cloudflare tunnel point a second public hostname `web.kopfwetter.app` at **the same service**
+  (don't rewrite the host header). `kopfwetter.app/app` then permanently redirects there.
+- **`SITE_URL=https://kopfwetter.app`** sets the target of the "About Kopfwetter" link in the app.
+- Without `WEB_URL` the app lives under `/app` (handy for self-hosting with a single address).
+- The API stays under `/api` on both addresses. The iOS/Android apps don't need to change.
+- Sign-in and keys in the browser are per address: after moving to `web.` you sign in there once again.
+- On a demo instance (`DEMO_MODE=1`) `/` leads straight to the app.
+- **Links on the landing page** come from `.env` and only appear when set: `DEMO_URL`, `BLOG_URL`,
+  `SOURCE_URL` (source code), `PLAY_URL`, `FDROID_URL`, `APPSTORE_URL`. Without store links it says "Coming soon".
+- **Roadmap and texts** are in `landing.py` (German and English). The screenshots in `static/landing/` come from the demo.
 
-## Ein Tag in der App
+## A day in the app
 
-Die Startseite („Heute“) ist bewusst kurz gehalten und folgt dem Tag:
+The start page ("Today") is deliberately short and follows the day:
 
-- **Morgen-Check-in:** Stimmung, Angst und Antrieb (je 1–10, wie am Abend) und optional ein Vorhaben, „das Eine, das heute zählt“.
-  Grafik, Muster und Bericht nehmen die Abendwerte; fehlt der Check-out, die Werte vom Morgen. Ältere Check-ins mit
-  Stimmung und Energie (1–5) bleiben lesbar, fließen aber nicht in die Grafik ein.
-- **Gefühle:** tagsüber ein Gefühl antippen, Stärke wählen (leicht, mittel, stark) und optional den Auslöser notieren. Jedes Gefühl wird mit Uhrzeit gespeichert. Die Auswahl betont Gefühle, die in einer Depression häufig sind (leer, hoffnungslos, erschöpft, überfordert …), dazu leichtere Gefühle und ein freies Feld. Bei „hoffnungslos“, „wertlos“ oder „leer“ in starker Ausprägung erscheint ein Hinweis auf die Telefonseelsorge.
-- **Abend-Check-out:** Stimmung, Angst und Antrieb (1–10), Vorhaben geschafft?, Aktivitäten, Medikamente und Notiz. Ab 17 Uhr ist er geöffnet, vorher mit einem Tipp.
-- **Tagesübersicht:** alles des Tages in zeitlicher Reihenfolge, auch Tabletten-Einnahmen. Gefühle lassen sich dort antippen und ändern.
-- **Mein Verlauf:** PHQ-9 und GAD-7 als Monatsbalken (letzter Fragebogen im Monat) mit Hinweis, wann der nächste fällig ist.
+- **Morning check-in:** mood, anxiety and drive (each 1–10, as in the evening) and optionally an intention, "the one thing that matters today".
+  Chart, patterns and report use the evening values; if the check-out is missing, the morning values. Older check-ins with
+  mood and energy (1–5) stay readable but don't feed into the chart.
+- **Feelings:** during the day tap a feeling, choose its intensity (mild, moderate, strong) and optionally note the trigger. Each feeling is saved with the time. The selection emphasises feelings that are common in depression (empty, hopeless, exhausted, overwhelmed …), plus lighter feelings and a free field. For "hopeless", "worthless" or "empty" at strong intensity, a pointer to the Telefonseelsorge crisis line appears.
+- **Evening check-out:** mood, anxiety and drive (1–10), intention achieved?, activities, medication and note. It opens from 5 pm; before that it shows a tip.
+- **Daily overview:** everything of the day in chronological order, including medication intakes. Feelings can be tapped and changed there.
+- **My history:** PHQ-9 and GAD-7 as monthly bars (last questionnaire of the month) with a note on when the next one is due.
 
-Verlauf, Muster, Tabletten, Notizen für die Sitzung, PDF-Bericht und Sicherheit stehen unter **„Verlauf & mehr“**.
-Gefühle erscheinen im PDF-Bericht (Übersicht und bei jedem Tag) und lassen sich als CSV herunterladen.
+History, patterns, medication, notes for the session, PDF report and security are under **"History & more"**.
+Feelings appear in the PDF report (overview and per day) and can be downloaded as CSV.
 
 ## Add-ons
 
-Der Kern bleibt schlicht: Konto und Verschlüsselung, Morgen-Check-in und Abend-Check-out, Tagesübersicht, Verlauf,
-Krisenplan und Krisenmodus, Export. Alles Weitere schaltet man unter **„Verlauf & mehr“ → „Add-ons“** ein:
+The core stays simple: account and encryption, morning check-in and evening check-out, daily overview, history,
+safety plan and crisis mode, export. Everything else is switched on under **"History & more" → "Add-ons"**:
 
-| Add-on | Infoseite | Inhalt |
+| Add-on | Info page | Content |
 |---|---|---|
-| Gefühle | `gefuehle.kopfwetter.app` | Gefühle mit Stärke, Auslöser und Uhrzeit, CSV |
-| Fragebögen | `fragebogen.kopfwetter.app` | PHQ-9 und GAD-7 mit Monatsverlauf |
-| Tabletten | `tabletten.kopfwetter.app` | Medikamente, Einnahmen, Tagesüberblick im Check-out, CSV |
-| Muster | `muster.kopfwetter.app` | Jahresübersicht, Wochentage, Aktivitäten |
-| Therapie | `therapie.kopfwetter.app` | Notizen für die Sitzung, PDF-Bericht |
-| Journal (geplant) | `journal.kopfwetter.app` | ausführliche Tagebucheinträge, Impulse, Suche auf dem Gerät |
-| Teilen (geplant) | `teilen.kopfwetter.app` | verschlüsselter Link mit zweitem Code für Behandelnde, PQC-fähig |
+| Feelings | `gefuehle.kopfwetter.app` | Feelings with intensity, trigger and time, CSV |
+| Questionnaires | `fragebogen.kopfwetter.app` | PHQ-9 and GAD-7 with monthly history |
+| Medication | `tabletten.kopfwetter.app` | Medication, intakes, daily overview in the check-out, CSV |
+| Patterns | `muster.kopfwetter.app` | Year overview, weekdays, activities |
+| Therapy | `therapie.kopfwetter.app` | Notes for the session, PDF report |
+| Journal (planned) | `journal.kopfwetter.app` | Longer diary entries, prompts, on-device search |
+| Sharing (planned) | `teilen.kopfwetter.app` | Encrypted link with a second code for clinicians, PQC-ready |
 
-- **Gespeichert** wird die Auswahl verschlüsselt im Datensatz `prefs`; sie gilt damit in der App und im Browser.
-- **Neue Konten:** alle Add-ons aus. Konten von vor den Add-ons: an, was schon Daten hat.
-- **Ausschalten** blendet nur aus; die Einträge bleiben verschlüsselt erhalten. Der PDF-Bericht enthält nur Daten eingeschalteter Add-ons.
-- **Infoseiten:** `ADDON_DOMAIN=kopfwetter.app` setzen und im Cloudflare-Tunnel die fünf Hostnamen auf denselben Dienst
-  zeigen lassen. Ohne `ADDON_DOMAIN` liegen sie unter `/addon/<name>`. „In Kopfwetter einschalten“ führt zu
-  `WEB_URL/?addon=<name>`: Nach der Anmeldung öffnen sich die Add-on-Einstellungen mit dem Add-on hervorgehoben.
-- Texte der Infoseiten stehen in `landing.py` (`ADDON_INFO`). Geplante Add-ons (`"planned": True`) haben eine Infoseite ohne „Einschalten“, mit Hinweis auf die Roadmap; im Cloudflare-Tunnel brauchen auch `journal.` und `teilen.` einen Hostnamen.
+- The selection is **saved** encrypted in the `prefs` record, so it applies in the app and in the browser.
+- **New accounts:** all add-ons off. Accounts from before the add-ons: on, where data already exists.
+- **Switching off** only hides; the entries remain stored, encrypted. The PDF report only contains data from enabled add-ons.
+- **Info pages:** set `ADDON_DOMAIN=kopfwetter.app` and in the Cloudflare tunnel point the five hostnames at the same service.
+  Without `ADDON_DOMAIN` they live under `/addon/<name>`. "Enable in Kopfwetter" leads to
+  `WEB_URL/?addon=<name>`: after sign-in the add-on settings open with the add-on highlighted.
+- The texts of the info pages are in `landing.py` (`ADDON_INFO`). Planned add-ons (`"planned": True`) have an info page without "Enable", with a pointer to the roadmap; `journal.` and `teilen.` also need a hostname in the Cloudflare tunnel.
 
-## Krisenmodus
+## Crisis mode
 
-Für schwere Phasen, etwa eine depressive Episode. Ein Tipp auf „Schwere Phase? Krisenmodus einschalten“ unter den Tabs
-genügt, ohne Begründung; „Krisenmodus beenden“ schaltet ihn genauso leicht wieder aus. Der Zustand wird verschlüsselt
-gespeichert (`crisis-<Datum>-…` mit Beginn und Ende) und gilt auf allen Geräten.
+For hard phases, such as a depressive episode. One tap on "Hard phase? Turn on crisis mode" below the tabs
+is enough, no reason needed; "End crisis mode" turns it off just as easily. The state is stored
+encrypted (`crisis-<date>-…` with start and end) and applies on all devices.
 
-- **Nur das Nötigste:** Tabs, Check-ins, Gefühle, Fragebögen, Grafik, Muster und Tabletten sind ausgeblendet, nicht gelöscht.
-  Größere Schrift, ruhige Farben, keine Fälligkeiten oder Bewertungen.
-- **Hilfe ganz oben:** Kontakte aus dem Krisenplan mit Anruf-Taste, „Was dir hilft“ und „Was dir wichtig ist“ aus dem
-  Krisenplan, Telefonseelsorge und Notruf. Ohne Krisenplan ein Hinweis, ihn in ruhigeren Zeiten anzulegen.
-- **„Ich bin in Gefahr“:** öffnet sofort Notruf 112, Telefonseelsorge und die Kontakte mit Telefonnummer. Nichts wird gespeichert.
-- **Wie geht’s gerade?** Fünf große Felder (gespeichert als 1, 3, 5, 7, 9 auf der Skala 1–10), Angst und Antrieb nur auf Wunsch.
-  Ohne Morgen-Check-in landen die Werte dort, sonst beim Abend – so passen Grafik und Bericht weiter.
-- **Ein kleiner Schritt:** Getrunken, gegessen, Tabletten, Tageslicht, Zähne oder Dusche, jemandem geschrieben. Zum Abhaken,
-  nichts davon ist Pflicht (Feld `steps` im Tageseintrag).
+- **Only the essentials:** tabs, check-ins, feelings, questionnaires, chart, patterns and medication are hidden, not deleted.
+  Larger text, calm colours, no due dates or ratings.
+- **Help at the very top:** contacts from the safety plan with a call button, "What helps you" and "What matters to you" from the
+  safety plan, Telefonseelsorge and emergency number. Without a safety plan, a suggestion to create one in calmer times.
+- **"I'm in danger":** immediately opens emergency number 112, Telefonseelsorge and the contacts with a phone number. Nothing is saved.
+- **How are you right now?** Five large buttons (saved as 1, 3, 5, 7, 9 on the 1–10 scale), anxiety and drive only on request.
+  Without a morning check-in the values go there, otherwise into the evening, so chart and report still fit.
+- **One small step:** drank something, ate something, medication, daylight, teeth or shower, messaged someone. To tick off,
+  none of it is mandatory (field `steps` in the daily entry).
 
-## Tabletten: Einnahmen mit Uhrzeit
+## Medication: intakes with time
 
-In der Karte „Tabletten“ legst du unter „Medikamente verwalten“ deine Medikamente an: Name, Dosis und optional die geplanten
-Uhrzeiten (z. B. `08:00, 20:00`; leer = bei Bedarf). Danach gilt:
+In the "Medication" card, under "Manage medication", you add your medication: name, dose and optionally the planned
+times (e.g. `08:00, 20:00`; empty = as needed). Then:
 
-- **„Jetzt eingenommen“** trägt die Einnahme mit der aktuellen Uhrzeit ein. Für vergangene Tage öffnet sich ein Formular mit der
-  nächsten offenen geplanten Zeit.
-- **„Andere Einnahme eintragen“** erfasst eine Einnahme mit frei wählbarer Uhrzeit, Datum, Dosis und Notiz (z. B. Nebenwirkungen).
-- Pro Tag siehst du die geplanten Zeiten: ✓ mit der tatsächlichen Uhrzeit, „noch offen“ (überfällig) oder „nicht eingetragen“.
-- Einnahmen antippen, um sie zu ändern oder zu löschen. Medikamente lassen sich archivieren; alte Einnahmen bleiben erhalten.
-- Die Karte folgt dem Tag, der oben im Tagebuch gewählt ist.
-- **Export:** „Einnahmen herunterladen (CSV)“ und ein eigener Abschnitt im PDF-Bericht. Der Abschnitt zeigt eine Übersicht je
-  Medikament (Anzahl und Anteil der geplanten Einnahmen) und alle Einnahmen mit Uhrzeit.
-- Alles ist Ende-zu-Ende verschlüsselt. Der Server sieht weder Datum noch Uhrzeit noch Medikament.
+- **"Taken now"** records the intake with the current time. For past days a form opens with the
+  next open planned time.
+- **"Record another intake"** records an intake with a freely chosen time, date, dose and note (e.g. side effects).
+- For each day you see the planned times: ✓ with the actual time, "still open" (overdue) or "not recorded".
+- Tap intakes to change or delete them. Medication can be archived; old intakes are kept.
+- The card follows the day selected at the top of the diary.
+- **Export:** "Download intakes (CSV)" and a dedicated section in the PDF report. The section shows an overview per
+  medication (number and share of planned intakes) and all intakes with times.
+- Everything is end-to-end encrypted. The server sees neither date nor time nor medication.
 
-Der bisherige Tagesüberblick „Medikamente“ im Tagebucheintrag bleibt als grobe Angabe erhalten.
+The previous daily "Medication" overview in the diary entry is kept as a rough indication.
 
-## Krisenplan
+## Safety plan
 
-Über den Knopf **„Krisenplan“** oben rechts erreichbar, außerdem direkt aus dem Hinweis bei Frage 9 des PHQ-9. Aufbau nach dem
-Vorbild des Safety Plans von Stanley & Brown in sieben Schritten: Warnzeichen, was ich selbst tun kann, Menschen und Orte zur
-Ablenkung, Menschen, die ich um Hilfe bitten kann, fachliche Hilfe, Umgebung sicherer machen, was mir wichtig ist.
-Telefonnummern sind antippbar. Telefonseelsorge, 116 117 und 112 stehen immer automatisch darin. „Als PDF speichern“ erzeugt
-eine Seite zum Ausdrucken, damit der Plan auch ohne Handy greifbar ist. Gespeichert wird er verschlüsselt (`items`, ID `plan-crisis`).
+Reachable via the **"Safety plan"** button at the top right, and directly from the notice for question 9 of the PHQ-9. Structured after
+the Safety Plan by Stanley & Brown in seven steps: warning signs, what I can do myself, people and places for
+distraction, people I can ask for help, professional help, making the environment safer, what matters to me.
+Phone numbers are tappable. Telefonseelsorge, 116 117 and 112 are always included automatically. "Save as PDF" creates
+a page to print, so the plan is at hand even without a phone. It is saved encrypted (`items`, ID `plan-crisis`).
 
-## Muster
+## Patterns
 
-Die Karte „Muster“ zeigt, nur auf dem Gerät berechnet:
-- eine **Jahresübersicht** als Kalender (eine Zelle pro Tag, gefärbt nach Stimmung),
-- die durchschnittliche Stimmung **nach Wochentag** (30 Tage, 3 Monate oder 1 Jahr),
-- **Aktivitäten**: Stimmung an Tagen mit und ohne die Aktivität, sortiert nach Unterschied. Angezeigt erst ab je drei Tagen mit und ohne.
+The "Patterns" card shows, computed only on the device:
+- a **year overview** as a calendar (one cell per day, coloured by mood),
+- the average mood **by weekday** (30 days, 3 months or 1 year),
+- **activities**: mood on days with and without the activity, sorted by difference. Only shown once there are at least three days with and three without.
 
-Bewusst nur beschreibend: keine Diagnosen, keine Empfehlungen.
+Deliberately descriptive only: no diagnoses, no recommendations.
 
-## Für die nächste Sitzung
+## For the next session
 
-Eine Liste mit Punkten, die du in der Therapie ansprechen willst. Abhaken verschiebt sie nach „Besprochen“. Offene Punkte
-stehen im PDF-Bericht ganz oben, abschaltbar über „Offene Punkte einschließen“. Verschlüsselt in `items` (`sess-…`).
+A list of points you want to raise in therapy. Ticking one off moves it to "Discussed". Open points
+appear at the very top of the PDF report, which can be turned off via "Include open points". Encrypted in `items` (`sess-…`).
 
-## Angst-Selbsttest (GAD-7)
+## Anxiety self-test (GAD-7)
 
-Neben dem PHQ-9 und mit derselben Bedienung: sieben Fragen im Wortlaut der deutschen Fassung (Löwe et al.), Summe 0–21
-(0–4 minimal, 5–9 leicht, 10–14 mäßig, 15–21 schwer), Verlauf, Erinnerung nach 14 Tagen und ein eigener Abschnitt im PDF-Bericht.
-Gespeichert in `assessments` mit der ID `gad7-…` und `gad7:<id>` als AAD.
+Alongside the PHQ-9 and with the same controls: seven questions in the wording of the German version (Löwe et al.), total 0–21
+(0–4 minimal, 5–9 mild, 10–14 moderate, 15–21 severe), history, reminder after 14 days and a dedicated section in the PDF report.
+Stored in `assessments` with the ID `gad7-…` and `gad7:<id>` as AAD.
 
-## Depressions-Selbsttest (PHQ-9)
+## Depression self-test (PHQ-9)
 
-Im Bereich „Depressions-Selbsttest“ beantwortest du die neun Fragen des PHQ-9 (deutsche Fassung PHQ-D) zu den letzten zwei Wochen,
-plus die optionale Frage zur Beeinträchtigung im Alltag. Die Auswertung erfolgt nur auf dem Gerät:
+In the "Depression self-test" section you answer the nine questions of the PHQ-9 (German version PHQ-D) about the last two weeks,
+plus the optional question on impairment in everyday life. Scoring happens only on the device:
 
-| Summe | Schweregrad |
+| Total | Severity |
 |---|---|
 | 0–4 | minimal |
 | 5–9 | mild |
-| 10–14 | mittelgradig |
-| 15–19 | ausgeprägt |
-| 20–27 | schwer |
+| 10–14 | moderate |
+| 15–19 | moderately severe |
+| 20–27 | severe |
 
-- Wird **Frage 9** (Gedanken an Tod oder Selbstverletzung) mit mehr als „überhaupt nicht“ beantwortet, erscheint unabhängig von
-  der Summe ein deutlicher Hinweis mit Telefonseelsorge, 116 117 und 112 (in der App als direkt wählbare Nummern).
-- Antworten und Ergebnis werden **Ende-zu-Ende verschlüsselt** gespeichert (Tabelle `assessments`, die ID ist als AAD gebunden).
-- Verlauf mit Diagramm, Erinnerung „wieder fällig“ nach 14 Tagen, Vergleich mit dem letzten Test.
-- Im **PDF-Bericht** erscheint ein eigener Abschnitt mit Datum, Summe, Schweregrad, Frage 9 und Beeinträchtigung.
-- Beim Passwortwechsel werden Tests mit neu verschlüsselt.
-- Der PHQ-9 ist frei verwendbar (Kroenke, Spitzer & Williams; deutsche Fassung Löwe, Spitzer, Zipfel & Herzog).
+- If **question 9** (thoughts of death or self-harm) is answered with anything other than "not at all", a clear notice with
+  Telefonseelsorge, 116 117 and 112 appears regardless of the total (in the app as directly dialable numbers).
+- Answers and result are stored **end-to-end encrypted** (table `assessments`, the ID is bound as AAD).
+- History with a chart, "due again" reminder after 14 days, comparison with the previous test.
+- The **PDF report** has a dedicated section with date, total, severity, question 9 and impairment.
+- On a password change, tests are re-encrypted as well.
+- The PHQ-9 is free to use (Kroenke, Spitzer & Williams; German version Löwe, Spitzer, Zipfel & Herzog).
 
-Mit dem Test hat sich die Einwilligung geändert (`PRIVACY_VERSION` in `legal.py`). Bestehende Konten werden beim nächsten Login
-einmal gefragt. Ohne Zustimmung können sie ihre Daten nur ansehen, exportieren oder das Konto löschen.
+The test changed the consent (`PRIVACY_VERSION` in `legal.py`). Existing accounts are asked once at their next sign-in.
+Without consent they can only view or export their data, or delete the account.
 
-## Apps für iOS und Android
+## Apps for iOS and Android
 
-Im Ordner `mobile/` liegt ein Capacitor-8-Projekt. Die Anleitung steht in [`mobile/README.md`](mobile/README.md).
+The `mobile/` folder contains a Capacitor 8 project. Instructions are in [`mobile/README.md`](mobile/README.md).
 
-## Icon und Startbildschirm
+## Icon and home screen
 
-Favicon, Apple-Touch-Icon und ein Web-App-Manifest sind dabei (`static/icons/`). Am Handy kannst du die Seite über „Zum Home-Bildschirm“ wie eine App starten.
+Favicon, Apple touch icon and a web app manifest are included (`static/icons/`). On a phone you can launch the page like an app via "Add to Home Screen".
 
-## Bericht für die Therapie (PDF)
+## Report for therapy (PDF)
 
-Im Bereich „Bericht für die Therapie“ wählst du einen Zeitraum (14 Tage, 30 Tage, 3 Monate, alles oder eigener Zeitraum),
-optional deinen Namen und ob die Notizen mit hinein sollen. Das PDF enthält:
+In the "Report for therapy" section you choose a period (14 days, 30 days, 3 months, everything or a custom period),
+optionally your name and whether the notes should be included. The PDF contains:
 
-- Durchschnitt, Spanne und Trend (ältere vs. neuere Hälfte) für Stimmung, Angst und Antrieb
-- Einträge pro Zeitraum, Medikamenten-Einnahme in Prozent, Tage mit niedriger Stimmung und starker Angst
-- Verlaufsdiagramm
-- Aktivitäten mit der durchschnittlichen Stimmung an Tagen mit und ohne die Aktivität
-- alle Tageseinträge als Tabelle, auf Wunsch ohne Notizen
+- average, range and trend (older vs. newer half) for mood, anxiety and drive
+- entries per period, medication adherence in percent, days with low mood and strong anxiety
+- a chart of the history
+- activities with the average mood on days with and without the activity
+- all daily entries as a table, without notes if you prefer
 
-Das PDF entsteht im Browser (jsPDF, lokal unter `static/vendor/` ausgeliefert, MIT-Lizenz). Die Einträge bleiben also
-Ende-zu-Ende verschlüsselt. Das fertige PDF ist **unverschlüsselt**: Schick es am besten nicht per normaler E-Mail,
-sondern bring es mit, gib es ausgedruckt ab oder nutze den sicheren Kanal deiner Praxis.
-Emojis und andere Sonderzeichen außerhalb von Windows-1252 werden im PDF weggelassen.
+The PDF is created in the browser (jsPDF, served locally from `static/vendor/`, MIT licence), so the entries stay
+end-to-end encrypted. The finished PDF is **unencrypted**: preferably don't send it by regular email,
+but bring it along, hand it in printed or use your practice's secure channel.
+Emojis and other special characters outside Windows-1252 are left out of the PDF.
 
-## Wartung (im Container)
+## Maintenance (in the container)
 
 ```bash
 docker compose exec kopfwetter-app python app.py list-users
-docker compose exec kopfwetter-app python app.py approve <name>      # Konto freigeben
-docker compose exec kopfwetter-app python app.py disable <name>      # Konto sperren
+docker compose exec kopfwetter-app python app.py approve <name>      # approve account
+docker compose exec kopfwetter-app python app.py disable <name>      # lock account
 docker compose exec kopfwetter-app python app.py make-admin <name>
-docker compose exec kopfwetter-app python app.py reset-2fa <name>    # neues Handy: QR-Code im Terminal + neue Wiederherstellungscodes
-docker compose exec kopfwetter-app python app.py unlock <name>       # Sperre nach Fehlversuchen aufheben
+docker compose exec kopfwetter-app python app.py reset-2fa <name>    # new phone: QR code in the terminal + new recovery codes
+docker compose exec kopfwetter-app python app.py unlock <name>       # lift lock after failed attempts
 docker compose exec kopfwetter-app python app.py logout-all
 ```
 
-`reset-2fa` berührt die Verschlüsselung nicht, denn die hängt nur am Passwort. Ein vergessenes Passwort kann **niemand**
-zurücksetzen, auch du als Admin nicht. Das Konto lässt sich dann nur löschen und neu anlegen.
+`reset-2fa` doesn't touch the encryption, because that only depends on the password. **Nobody** can reset a forgotten
+password, not even you as admin. The account can then only be deleted and recreated.
 
 ## Backup
 
-Alles steckt in `data/kopfwetter-app.db` und ist Ciphertext. Das Backup taugt also auch für unsichere Speicherorte,
-solange `APP_SECRET` getrennt aufbewahrt wird:
+Everything is in `data/kopfwetter-app.db`, and it is ciphertext. So the backup is fine even for untrusted storage,
+as long as `APP_SECRET` is kept separately:
 
 ```bash
 sqlite3 data/kopfwetter-app.db ".backup 'backup/kopfwetter-app-$(date +%F).db'"
 ```
 
-Zum Wiederherstellen brauchst du die DB und `APP_SECRET`, jede Person außerdem ihr Passwort und ihre Authenticator-App (oder einen Wiederherstellungscode).
+To restore you need the DB and `APP_SECRET`; each person also needs their password and authenticator app (or a recovery code).
 
-## APP_SECRET erneuern
+## Renewing APP_SECRET
 
-Notwendig, wenn `APP_SECRET` bekannt geworden sein könnte (z. B. in Git, in einem Chat oder einem Screenshot).
-Die Tagebuchinhalte hängen nicht daran. Es schützt die 2FA-Geheimnisse und die Salts für unbekannte Benutzernamen.
-Mit diesem Ablauf muss niemand die Authenticator-App neu einrichten:
+Necessary if `APP_SECRET` may have been exposed (e.g. in Git, in a chat or a screenshot).
+The diary contents don't depend on it. It protects the 2FA secrets and the salts for unknown usernames.
+With this procedure nobody needs to set up their authenticator app again:
 
 ```bash
-cp .env .env.bak && cp data/kopfwetter-app.db data/vor-secret-wechsel.db    # Sicherung (App vorher stoppen)
-# in .env: bisherigen Wert als APP_SECRET_PREVIOUS eintragen, APP_SECRET neu setzen:
-#   APP_SECRET_PREVIOUS=<alter Wert>
-#   APP_SECRET=<Ausgabe von: openssl rand -hex 32>
+cp .env .env.bak && cp data/kopfwetter-app.db data/vor-secret-wechsel.db    # backup (stop the app first)
+# in .env: enter the previous value as APP_SECRET_PREVIOUS and set a new APP_SECRET:
+#   APP_SECRET_PREVIOUS=<old value>
+#   APP_SECRET=<output of: openssl rand -hex 32>
 docker compose up -d --build && docker compose logs kopfwetter-app | tail
-#   -> "… TOTP-Geheimnis(se) auf den aktuellen Schlüssel umgestellt."
-# Danach APP_SECRET_PREVIOUS aus der .env löschen und neu starten:
+#   -> "… TOTP-Geheimnis(se) auf den aktuellen Schlüssel umgestellt." (TOTP secret(s) moved to the current key)
+# Then remove APP_SECRET_PREVIOUS from .env and restart:
 docker compose up -d
 ```
 
-Lässt sich ein Geheimnis mit keinem der beiden Werte lesen, bricht der Start ab und **ändert nichts**.
-Die alten Sicherungen (`.env.bak`, `vor-secret-wechsel.db` und frühere Backups) enthalten das alte Geheimnis bzw. damit
-verschlüsselte Daten. Lösche sie nach erfolgreichem Test (`shred -u`). Lag das alte `APP_SECRET` in Git, zusätzlich
-die Historie bereinigen (siehe [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md)).
+If a secret can't be read with either value, startup aborts and **changes nothing**.
+The old backups (`.env.bak`, `vor-secret-wechsel.db` and earlier backups) contain the old secret or data encrypted with it.
+Delete them after a successful test (`shred -u`). If the old `APP_SECRET` was in Git, also
+clean up the history (see [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md)).
 
-## Sprachen
+## Languages
 
-Die Oberfläche gibt es auf **Deutsch und Englisch**, einschließlich PDF-Bericht, Fehlermeldungen, Demo-Daten und der
-Fragebögen. PHQ-9 und GAD-7 erscheinen dabei im englischen Originalwortlaut. Die Sprache folgt der Browsereinstellung
-(Deutsch für `de`, sonst Englisch) und lässt sich unten auf der Seite umschalten. Die Wahl wird im Cookie `kw-lang`
-gespeichert. Die Apps folgen der Gerätesprache. Datenschutzerklärung und Impressum gibt es als englische Übersetzung
-(`?lang=en`); maßgeblich ist die deutsche Fassung.
+The UI is available in **German and English**, including the PDF report, error messages, demo data and the
+questionnaires. PHQ-9 and GAD-7 appear in the original English wording. The language follows the browser setting
+(German for `de`, otherwise English) and can be switched at the bottom of the page. The choice is stored in the cookie `kw-lang`.
+The apps follow the device language. The privacy policy and legal notice are available as English translations
+(`?lang=en`); the German version is authoritative.
 
-Bei Krisennummern nennt die englische Fassung neben 112 und der deutschen Telefonseelsorge auch
-[findahelpline.com](https://findahelpline.com) für andere Länder.
+For crisis numbers, the English version names not only 112 and the German Telefonseelsorge but also
+[findahelpline.com](https://findahelpline.com) for other countries.
 
-## Demo-Instanz
+## Demo instance
 
-Eine eigene Instanz mit `DEMO_MODE=1` zeigt statt der Anmeldung einen Knopf „Demo starten“. Jeder Besuch bekommt
-ein **eigenes** Wegwerf-Konto mit erfundenen Beispieldaten aus vier Wochen: Einträge, Muster, PHQ-9, GAD-7, Tabletten,
-Krisenplan und eine Notiz. Verschlüsselt wird wie in der echten App, nur Passwort und 2FA entfallen. Niemand sieht
-die Daten anderer Besucher. Das ist wichtig, weil manche doch Echtes eintippen.
+A separate instance with `DEMO_MODE=1` shows a "Start demo" button instead of the sign-in. Every visit gets
+its **own** throwaway account with made-up sample data from four weeks: entries, patterns, PHQ-9, GAD-7, medication,
+safety plan and a note. Encryption works as in the real app, only password and 2FA are skipped. Nobody sees
+other visitors' data. That matters, because some people do type in real things.
 
-- Konten werden nach `DEMO_HOURS` (Standard 24) gelöscht oder sofort über „Demo beenden“.
-- Registrierung, Anmeldung, Passwort, Wiederherstellung und Verwaltung sind gesperrt.
-- Höchstens 10 Demo-Konten pro Stunde und IP-Adresse, insgesamt höchstens `DEMO_MAX`.
-- Die Datenschutzerklärung weist automatisch auf die Demo hin.
-- **Eigene Datenbank:** Die Demo startet nicht, wenn die Datenbank echte Konten enthält.
+- Accounts are deleted after `DEMO_HOURS` (default 24) or immediately via "End demo".
+- Registration, sign-in, password, recovery and administration are disabled.
+- At most 10 demo accounts per hour and IP address, at most `DEMO_MAX` in total.
+- The privacy policy automatically mentions the demo.
+- **Separate database:** the demo doesn't start if the database contains real accounts.
 
 ```bash
-cp .env.demo.example .env.demo          # eigenes APP_SECRET und Impressumsdaten eintragen
+cp .env.demo.example .env.demo          # enter your own APP_SECRET and legal notice details
 mkdir -p data-demo && sudo chown 1000:1000 data-demo
 docker compose -f compose.demo.yaml up -d --build
 ```
 
-Danach im Cloudflare-Tunnel `demo.kopfwetter.app` auf `http://127.0.0.1:8087` zeigen lassen. Damit beide Seiten aufeinander verweisen, in der `.env` der echten App `DEMO_URL=https://demo.kopfwetter.app` setzen (Link auf Anmelde- und Registrierungsseite) und in der `.env.demo` `APP_URL=https://kopfwetter.app` (Link zurück). Die Demo-Datenbank
-braucht kein Backup.
+Then point `demo.kopfwetter.app` at `http://127.0.0.1:8087` in the Cloudflare tunnel. So that both sites link to each other, set `DEMO_URL=https://demo.kopfwetter.app` in the real app's `.env` (link on the sign-in and registration pages) and `APP_URL=https://kopfwetter.app` in `.env.demo` (link back). The demo database
+needs no backup.
 
-## Umzug per Export
+## Moving via export
 
-Unter **Sicherheit → Alles exportieren oder importieren** lädst du alle deine Daten als JSON-Datei herunter:
-Einträge, PHQ-9 und GAD-7, Medikamente und Einnahmen, Krisenplan und Notizen. In einem anderen Konto oder auf einem
-anderen Server importierst du die Datei dort, und alles wird mit dem dortigen Schlüssel neu verschlüsselt.
-Gleiche Tage oder Kennungen werden überschrieben, der Rest bleibt.
+Under **Security → Export or import everything** you download all your data as a JSON file:
+entries, PHQ-9 and GAD-7, medication and intakes, safety plan and notes. In another account or on another
+server you import the file there, and everything is re-encrypted with the key there.
+Identical days or identifiers are overwritten, the rest stays.
 
-Das ist auch der Weg aus Versionen vor 11/2026 (Datenbank `stimmung.db`, Kennungen `stimmung/…/v1`). Diese
-Version startet mit einer solchen Datenbank nicht und lässt sie unverändert:
+This is also the way out of versions before 11/2026 (database `stimmung.db`, identifiers `stimmung/…/v1`). This
+version won't start with such a database and leaves it unchanged:
 
-1. In der **alten** Version anmelden und „Alles exportieren (JSON)“ wählen. Die Übergangsversion hat diesen Knopf schon.
-2. Die neue Version mit einem **leeren** `data/`-Ordner und einem neuen `APP_SECRET` starten, dann ein Konto anlegen (2FA neu einrichten).
-3. Unter Sicherheit die Datei importieren und danach einen neuen Wiederherstellungsschlüssel anlegen.
-4. Die Exportdatei und die alte Datenbank löschen (`shred -u`), denn die Exportdatei ist **unverschlüsselt**.
+1. Sign in to the **old** version and choose "Export everything (JSON)". The transitional version already has this button.
+2. Start the new version with an **empty** `data/` folder and a new `APP_SECRET`, then create an account (set up 2FA again).
+3. Import the file under Security and then create a new recovery key.
+4. Delete the export file and the old database (`shred -u`), because the export file is **unencrypted**.
 
-## API (nur Ciphertext)
+## API (ciphertext only)
 
-| Methode | Pfad | Zweck |
+| Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/auth/state` | Status, angemeldetes Konto |
-| POST | `/api/auth/salt` | KDF-Salt zu einem Benutzernamen (auch für unbekannte Namen) |
-| POST | `/api/auth/register/begin`, `/finish` | Registrierung mit 2FA |
-| POST | `/api/auth/login`, `/logout` | Anmeldung |
-| POST | `/api/auth/change-password` | neues Passwort, Datenschlüssel neu verpackt (Einträge bleiben unverändert) |
-| GET | `/api/account/keys` | verpackter Datenschlüssel und Status des Wiederherstellungsschlüssels |
-| POST | `/api/account/recovery` | Wiederherstellungsschlüssel anlegen oder ersetzen (Passwort und 2FA nötig) |
-| POST | `/api/auth/recover/begin`, `/finish` | Passwort vergessen: Schlüssel und 2FA prüfen, neues Passwort setzen |
-| POST | `/api/account/delete` | eigenes Konto löschen |
-| GET | `/api/records` | `[{id, iv, ct}]`: alle Inhalte des eigenen Kontos (Einträge, Tests, Medikamente, Einnahmen, Notizen, Krisenplan) |
-| PUT / DELETE | `/api/records/{id}` | `{iv, ct}`; `id` = 32 Hex-Zeichen (HMAC), AAD `kopfwetter-app/record/v1:<id>` |
-| POST | `/api/account/kdf` | einmalige Umstellung von PBKDF2 auf Argon2id direkt nach dem Login |
-| GET / DELETE | `/api/legacy` | einmalige Umstellung der Datensätze aus Protokoll v1 |
-| GET / POST | `/api/admin/users`, `/api/admin/users/{id}` | Verwaltung (nur Admins) |
-| POST | `/api/account/consent` | aktualisierte Einwilligung bestätigen |
+| GET | `/api/auth/state` | Status, signed-in account |
+| POST | `/api/auth/salt` | KDF salt for a username (also for unknown names) |
+| POST | `/api/auth/register/begin`, `/finish` | Registration with 2FA |
+| POST | `/api/auth/login`, `/logout` | Sign-in |
+| POST | `/api/auth/change-password` | New password, data key re-wrapped (entries stay unchanged) |
+| GET | `/api/account/keys` | Wrapped data key and status of the recovery key |
+| POST | `/api/account/recovery` | Create or replace the recovery key (password and 2FA required) |
+| POST | `/api/auth/recover/begin`, `/finish` | Forgot password: check key and 2FA, set a new password |
+| POST | `/api/account/delete` | Delete your own account |
+| GET | `/api/records` | `[{id, iv, ct}]`: all content of your own account (entries, tests, medication, intakes, notes, safety plan) |
+| PUT / DELETE | `/api/records/{id}` | `{iv, ct}`; `id` = 32 hex characters (HMAC), AAD `kopfwetter-app/record/v1:<id>` |
+| POST | `/api/account/kdf` | One-time switch from PBKDF2 to Argon2id directly after sign-in |
+| GET / DELETE | `/api/legacy` | One-time migration of records from protocol v1 |
+| GET / POST | `/api/admin/users`, `/api/admin/users/{id}` | Administration (admins only) |
+| POST | `/api/account/consent` | Confirm updated consent |
 
-Die Apps senden `X-Client: native` und `Authorization: Bearer <token>` statt eines Cookies.
+The apps send `X-Client: native` and `Authorization: Bearer <token>` instead of a cookie.
 
-Schreibende Anfragen brauchen den Header `X-Requested-With: kopfwetter-app`.
+Write requests need the header `X-Requested-With: kopfwetter-app`.
 
 ## Tests
 
 ```bash
-pip install -r requirements.txt pytest httpx && pytest -q          # Server: CSRF, Login mit TOTP, Trennung der Konten
-(cd mobile && npm ci) && node tests/vectors/check.mjs              # Testvektoren: WebCrypto und noble-Ersatz
+pip install -r requirements.txt pytest httpx && pytest -q          # server: CSRF, sign-in with TOTP, account separation
+(cd mobile && npm ci) && node tests/vectors/check.mjs              # test vectors: WebCrypto and noble replacement
 ```
 
-Die GitLab-CI (`.gitlab-ci.yml`) führt beides bei jedem Push aus und scannt zusätzlich mit gitleaks nach Geheimnissen.
+GitLab CI (`.gitlab-ci.yml`) runs both on every push and also scans for secrets with gitleaks.
 
-## Lizenz
+## Licence
 
-Copyright © 2026 Torsten Albrecht. Kopfwetter ist freie Software unter der
-[GNU Affero General Public License v3.0 oder später](LICENSE). Wer eine veränderte Fassung als Webdienst betreibt,
-muss den Quellcode dieser Fassung den Nutzer*innen zugänglich machen. Komponenten Dritter und ihre Lizenzen
-stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
----
-
-## In English
-
-**Kopfwetter** is a self-hosted, end-to-end encrypted mood diary (German UI) for people living with depression or
-anxiety. It tracks mood, anxiety and drive, activities, medication intake with timestamps, the PHQ-9 and GAD-7
-self-assessments, a safety plan and notes for the next therapy session. It also exports a PDF report for therapists.
-
-- **Stack:** FastAPI and SQLite in one container, vanilla JS frontend with a strict CSP, Capacitor apps for Android and iOS
-- **Security:** Argon2id with TOTP 2FA, rate limits and lockout. Content is encrypted on the device with AES-256-GCM under a random data key, which is wrapped by a key derived from the password (Argon2id → HKDF) and optionally by a 160-bit recovery key. The server only ever stores ciphertext. See [docs/CRYPTO.md](docs/CRYPTO.md) for the key hierarchy, the threat model and its limits, and [tests/vectors](tests/vectors) for test vectors.
-- **Security issues:** please report them privately, see [SECURITY.md](SECURITY.md).
-- **License:** AGPL-3.0-or-later
-
+Copyright © 2026 Torsten Albrecht. Kopfwetter is free software under the
+[GNU Affero General Public License v3.0 or later](LICENSE). Anyone running a modified version as a web service
+must make the source code of that version available to its users. Third-party components and their licences
+are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
