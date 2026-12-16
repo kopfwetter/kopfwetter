@@ -2289,7 +2289,22 @@
     if (!ui2Sheet || ui2Sheet.id !== id) return;
     if (formOpen) ui2Sheet.sawForm = true; else if (ui2Sheet.sawForm) ui2Close();
   }
-  function ui2Saved(text) { if (ui2On()) msg("ui2-msg", text); }
+  // Fragebögen gehören in der neuen Oberfläche zum Verlauf, nicht auf „Heute“. Die Karten wandern dafür im DOM
+  // und beim Ausschalten an ihren alten Platz zurück.
+  var ui2Moved = null;
+  function ui2Place() {
+    const on = ui2On(), ids = ["prog-card", "phq-card", "gad-card"];
+    if (on && !ui2Moved) {
+      ui2Moved = ids.map((id) => { const n = $(id), mark = document.createComment(id); n.before(mark); return [n, mark]; });
+      let after = $("chartTitle").closest("section");
+      ui2Moved.forEach(([n]) => { n.dataset.ui2 = "hist"; after.after(n); after = n; });
+    } else if (!on && ui2Moved) {
+      ui2Moved.forEach(([n, mark]) => { mark.replaceWith(n); delete n.dataset.ui2; });
+      ui2Moved = null;
+    }
+  }
+  $("ui2-logout").addEventListener("click", () => $("logout").click());
+  function ui2Saved(text) { if (ui2On()) { msg("ui2-msg", text); $("ui2-pick-actions").hidden = false; } }
   function ui2Check(which) {
     if (readOnly) return;
     ui2Open(which === "am" ? "am-card" : "pm-card");
@@ -2339,6 +2354,8 @@
       b.type = "button"; b.append(x.t, el("span", null, x.s)); b.disabled = readOnly; b.addEventListener("click", x.go); box.append(b);
     });
     $("ui2-am-late").hidden = !(check === "pm" && !amDone && !readOnly);
+    $("ui2-pick-actions").hidden = $("ui2-am-late").hidden && !$("ui2-msg").textContent;
+    $("ui2-who").textContent = $("who").textContent; $("ui2-logout").textContent = $("logout").textContent;
   }
 
   // ---------------------------------------------------------------- Journal (Test-Add-on)
@@ -2844,6 +2861,7 @@
     const st = addonState();
     if (!addonVisible(ADDONS.find((a) => a.k === "ui2"), st)) ui2Close();
     ADDONS.forEach((a) => document.body.classList.toggle("addon-" + a.k, addonVisible(a, st)));
+    ui2Place();
   }
   function addonInfoUrl(a) {
     if (addonBase) return `https://${a.slug}.${addonBase}/`;

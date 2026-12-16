@@ -267,7 +267,7 @@
       <section class="card ui2-pick ui2-block" id="ui2-pick" aria-labelledby="ui2PickTitle">
         <h2 id="ui2PickTitle">Was möchtest du festhalten?</h2>
         <div class="ui2-tiles" id="ui2-tiles"></div>
-        <div class="actions"><button class="btn quiet" id="ui2-am-late" type="button" hidden>Check-in nachtragen</button><span class="msg" id="ui2-msg" role="status"></span></div>
+        <div class="actions" id="ui2-pick-actions"><button class="btn quiet" id="ui2-am-late" type="button" hidden>Check-in nachtragen</button><span class="msg" id="ui2-msg" role="status"></span></div>
       </section>
       <section class="card" id="am-card" aria-labelledby="amTitle">
         <div class="fhead"><h2 id="amTitle">Morgen-Check-in</h2><span class="small" id="am-time"></span><button class="iconbtn ui2-x" type="button" aria-label="Schließen">×</button></div>
@@ -644,6 +644,11 @@
         <p class="small">Hier gibst du neue Konten frei. Einträge anderer Konten kannst du nicht sehen: Sie sind mit deren Passwort verschlüsselt.</p>
         <ul class="users" id="users"></ul>
         <span class="msg" id="admin-msg" role="status"></span>
+      </section>
+      <section class="card ui2-block" id="ui2-account" aria-labelledby="ui2AccTitle">
+        <h2 id="ui2AccTitle">Konto</h2>
+        <p class="small" id="ui2-who"></p>
+        <div class="actions"><button class="btn" id="ui2-logout" type="button">Abmelden</button></div>
       </section>
       <section class="card" aria-labelledby="secTitle">
         <h2 id="secTitle">Sicherheit</h2>
