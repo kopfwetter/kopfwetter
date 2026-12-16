@@ -1,0 +1,3 @@
+• Groundwork for new features that are only visible in a test version for now
+• Minor improvements to the add-on settings
+• No changes to your entries or to how the app works

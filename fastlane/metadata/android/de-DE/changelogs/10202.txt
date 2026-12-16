@@ -1,0 +1,3 @@
+• Vorbereitungen für neue Funktionen, die zunächst nur in einer Testversion sichtbar sind
+• Kleinere Verbesserungen bei den Einstellungen der Add-ons
+• Keine Änderungen an deinen Einträgen oder an der Bedienung
