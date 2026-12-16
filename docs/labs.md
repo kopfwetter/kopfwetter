@@ -31,6 +31,13 @@ Auf dem Telefon die APK öffnen und Installation aus dieser Quelle erlauben. Jed
 `versionCode` (Pipeline-Nummer), Updates installieren sich deshalb über die vorige Labs-Version.
 Versionsname: `<Version aus mobile/version.properties>-labs.<Pipeline-Nummer>`.
 
+## Testfunktionen
+
+| Testfunktion | Was sie tut | In Labs |
+| --- | --- | --- |
+| Neue Oberfläche | Untere Leiste (Heute, Verlauf, Tabletten, Journal, Mehr), Wochenleiste, Auswahl „Was möchtest du festhalten?“, Formulare als Fenster von unten, „Heute bisher“ als Zeitleiste. Nur Darstellung, die Daten bleiben gleich. | an, bis du sie unter Mehr → Add-ons ausschaltest |
+| Journal | Einträge mit Impulsen, Suche nur auf dem Gerät, „nur für mich“ | aus, unter Mehr → Add-ons einschalten |
+
 ## Was anders ist
 
 - Eigener Name und eigenes Icon (`mobile/android/app/src/labs/res`).

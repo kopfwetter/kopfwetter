@@ -645,6 +645,28 @@ EN = {
 "Welcher Gedanke kam heute immer wieder?": "Which thought kept coming back today?",
 "Was brauchst du, um heute Abend gut zur Ruhe zu kommen?": "What do you need to wind down well tonight?",
 "Schreib drei Dinge auf, die du heute wahrgenommen hast: etwas Gehörtes, Gesehenes, Gespürtes.": "Write down three things you noticed today: something you heard, saw and felt.",
+# --- Neue Oberfläche (Test-Add-on)
+"Heute bisher": "Today so far",
+"{0} eingetragen": "{0} logged",
+"Neue Oberfläche": "New layout",
+"mit Stärke": "with intensity",
+"frei schreiben": "write freely",
+"Tablette": "Medication",
+"Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“ statt langer Seite. Deine Daten bleiben gleich.": "Bottom bar, week strip and “What would you like to note?” instead of one long page. Your data stays the same.",
+"Check-in gespeichert.": "Check-in saved.",
+"am Morgen": "in the morning",
+"Check-out gespeichert.": "Check-out saved.",
+"erledigt · ändern": "done · edit",
+"{0} von {1} genommen": "{0} of {1} taken",
+"eintragen": "log",
+"Stimmung {0}": "mood {0}",
+"An diesem Tag": "On this day",
+"jetzt dran": "due now",
+"Check-in": "Check-in",
+"Tagesübersicht": "Day overview",
+"ab 17 Uhr": "from 5 pm",
+"Check-out": "Check-out",
+"nachtragen": "add later",
 }
 
 # Meldungen mit eingesetzten Werten (regulärer Ausdruck -> Ersatz)
