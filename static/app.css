@@ -589,3 +589,8 @@ body.addon-ui2 .top h1 { font-size: 1.35rem; }
 body.addon-ui2 .daycard { gap: 10px; padding: 14px 12px; }
 body.addon-ui2 .daycard .daybar { justify-content: center; }
 body.addon-ui2 .top h1 { white-space: nowrap; hyphens: none; }
+/* Neue Oberfläche: Kopfzeile nur mit den beiden Krisen-Knöpfen; Anmeldung und Abmelden stehen unter „Mehr“ */
+body.addon-ui2 .top .titles, body.addon-ui2 .top #who, body.addon-ui2 .top #logout { display: none; }
+body.addon-ui2 .top { flex-direction: row; }
+body.addon-ui2 .top .who { width: 100%; flex-wrap: nowrap; justify-content: stretch; order: 0; }
+body.addon-ui2 .top .who .crisis-btn { flex: 1; }
