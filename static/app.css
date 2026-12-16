@@ -493,6 +493,7 @@ body.danger-open { overflow: hidden; }
 body:not(.addon-feel) [data-addon="feel"], body:not(.addon-tests) [data-addon="tests"], body:not(.addon-meds) [data-addon="meds"],
 body:not(.addon-patterns) [data-addon="patterns"], body:not(.addon-therapy) [data-addon="therapy"],
 body:not(.addon-journal) [data-addon="journal"] { display: none !important; }
+body:not(.addon-ui2) .ui2-block, body:not(.addon-ui2) .ui2-nav, body:not(.addon-ui2) .ui2-x { display: none !important; }
 .addons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .addon { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
 .addon:first-child { border-top: 0; padding-top: 0; }
@@ -533,3 +534,58 @@ body:not(.addon-journal) [data-addon="journal"] { display: none !important; }
 .jour-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
 .addon .labs { font-size: .72rem; font-weight: 600; background: var(--soft); color: var(--muted); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
 .tl-jour .tl-b { border-left-style: dotted; }
+
+/* ---------------------------------------------------------------- Neue Oberfläche (Test-Add-on „ui2“) */
+body.addon-ui2 .tabs, body.addon-ui2 #prevDay, body.addon-ui2 #nextDay { display: none; }
+body.addon-ui2 #pane-today > #am-card:not(.ui2-sheet), body.addon-ui2 #pane-today > #pm-card:not(.ui2-sheet),
+body.addon-ui2 #pane-today > #feel-card:not(.ui2-sheet), body.addon-ui2 #pane-today > #jour-card:not(.ui2-sheet) { display: none; }
+body.addon-ui2[data-ui2tab="hist"] #pane-more > section:not([data-ui2="hist"]),
+body.addon-ui2[data-ui2tab="jour"] #pane-more > section:not([data-ui2="jour"]),
+body.addon-ui2[data-ui2tab="meds"] #pane-more > section:not([data-ui2="meds"]),
+body.addon-ui2[data-ui2tab="more"] #pane-more > section[data-ui2] { display: none; }
+body.addon-ui2 { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.addon-ui2.crisis .ui2-nav { display: none !important; }
+.ui2-x { display: none; margin-left: auto; }
+.ui2-sheet .ui2-x { display: inline-flex; }
+
+.ui2-week { display: flex; align-items: center; gap: 2px; }
+.ui2-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ui2-day { all: unset; box-sizing: border-box; cursor: pointer; min-height: 60px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .78rem; color: var(--muted); }
+.ui2-day b { font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ui2-day i { width: 8px; height: 8px; border-radius: 4px; border: 1.5px solid var(--muted); box-sizing: border-box; }
+.ui2-day i.m1 { background: #b9c7dc; border-color: #b9c7dc; } .ui2-day i.m2 { background: #7d97c0; border-color: #7d97c0; } .ui2-day i.m3 { background: var(--accent); border-color: var(--accent); }
+.ui2-day:hover { background: var(--soft); }
+.ui2-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui2-day[aria-current="date"] { background: var(--accent); color: var(--accent-ink); }
+.ui2-day[aria-current="date"] b { color: var(--accent-ink); }
+.ui2-day[aria-current="date"] i { background: var(--accent-ink); border-color: var(--accent-ink); }
+.ui2-day[disabled] { opacity: .35; cursor: default; }
+
+.ui2-pick { background: transparent; border: 0; padding: 4px 2px; gap: 12px; }
+.ui2-pick .actions:empty { display: none; }
+.ui2-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ui2-tile { all: unset; box-sizing: border-box; cursor: pointer; min-height: 76px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; justify-content: center; gap: 2px; font-weight: 600; font-size: 1rem; }
+.ui2-tile span { font-weight: 400; font-size: .85rem; color: var(--muted); }
+.ui2-tile.due { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ui2-tile.due span { color: var(--accent-ink); opacity: .9; }
+.ui2-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ui2-tile.wide { grid-column: span 2; }
+
+.ui2-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 auto; max-width: 640px; border-radius: 20px 20px 0 0; border-bottom: 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18);
+  padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.ui2-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(21,26,33,.42); }
+body.ui2-locked { overflow: hidden; }
+
+.ui2-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: center; }
+.ui2-nav button { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; max-width: 120px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: .75rem; }
+.ui2-nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ui2-nav button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.ui2-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+body.addon-ui2 .tl-btn.tl-open { cursor: pointer; }
+body.addon-ui2 .top .sub, body.addon-ui2 #datePick { display: none; }
+body.addon-ui2 .top h1 { font-size: 1.35rem; }
+body.addon-ui2 .daycard { gap: 10px; padding: 14px 12px; }
+body.addon-ui2 .daycard .daybar { justify-content: center; }
+body.addon-ui2 .top h1 { white-space: nowrap; hyphens: none; }

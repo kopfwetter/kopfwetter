@@ -1034,7 +1034,7 @@
     saving = true; renderForm();
     try {
       await putRecord("entry", date, data);
-      entries.set(date, { ...data, date }); pmOpen = false; renderAll(); msg("pm-done-msg", $t("Gespeichert."));
+      entries.set(date, { ...data, date }); pmOpen = false; renderAll(); msg("pm-done-msg", $t("Gespeichert.")); ui2Saved($t("Check-out gespeichert."));
     } catch (e) { if (e.status !== 401) msg("saveMsg", $t("Speichern hat nicht geklappt: ") + e.message); }
     saving = false; renderForm();
   });
@@ -2042,9 +2042,11 @@
   let amOpen = false, pmOpen = false, amForm = { mood: null, energy: null, intent: "" };
 
   // ---------------------------------------------------------------- Bereiche (Heute / Verlauf & mehr)
-  function setTab(name) {
+  function setTab(name, sub) {
     if (document.body.classList.contains("crisis")) return;   // im Krisenmodus gibt es nur die Krisen-Ansicht
     const today = name !== "more";
+    document.body.dataset.ui2tab = today ? "today" : sub || "more";   // Bereich der neuen Oberfläche
+    if (typeof ui2NavMark === "function") ui2NavMark();
     $("tab-today").setAttribute("aria-selected", String(today)); $("tab-more").setAttribute("aria-selected", String(!today));
     $("tab-today").tabIndex = today ? 0 : -1; $("tab-more").tabIndex = today ? -1 : 0;
     $("pane-today").hidden = !today; $("pane-more").hidden = today;
@@ -2104,7 +2106,7 @@
     $("am-cancel").hidden = !amOpen; $("am-del").hidden = !am;
     $("am-save").textContent = am ? $t("Änderungen speichern") : $t("Check-in speichern");
     [$("am-save"), $("am-edit"), $("am-open"), $("am-del")].forEach((b) => { b.disabled = readOnly; });
-    renderAmForm();
+    renderAmForm(); ui2Watch("am-card", mode === "form");
   }
   const openAm = () => { amOpen = true; loadAm(); renderAm(); $("s-am-mood").children[0].focus({ preventScroll: true }); };
   $("am-edit").addEventListener("click", openAm);
@@ -2119,7 +2121,7 @@
     const { date: _d, ...rest } = prev;
     const data = { ...rest, am: { v: 2, mood: amForm.mood, anxiety: amForm.anxiety, drive: amForm.drive, intent, at: (prev.am && prev.am.at) || nowIfToday(date) }, updatedAt: new Date().toISOString() };
     busy($("am-save"), $t("Speichere …"), async () => {
-      try { await putRecord("entry", date, data); entries.set(date, { ...data, date }); amOpen = false; renderAll(); msg("am-done-msg", $t("Gespeichert.")); }
+      try { await putRecord("entry", date, data); entries.set(date, { ...data, date }); amOpen = false; renderAll(); msg("am-done-msg", $t("Gespeichert.")); ui2Saved($t("Check-in gespeichert.")); }
       catch (e) { if (e.status !== 401) msg("am-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
     });
   });
@@ -2162,6 +2164,7 @@
     $("pm-open").textContent = isToday ? $t("Jetzt ausfüllen") : $t("Nachtragen");
     $("pm-cancel").hidden = !pmOpen;
     [$("pm-edit"), $("pm-open")].forEach((b) => { b.disabled = readOnly; });
+    ui2Watch("pm-card", mode === "form");
   }
   const openPm = () => { pmOpen = true; loadPm(); renderForm(); $("s-mood").children[0].focus({ preventScroll: true }); };
   $("pm-edit").addEventListener("click", openPm);
@@ -2191,11 +2194,11 @@
     $("feel-time").value = f.time || (current === todayIso() ? nowHM() : "12:00");
     const d = $("feel-del"); d.hidden = !f.id; delete d.dataset.armed; d.textContent = $t("Löschen");
     msg("feel-form-msg", ""); msg("feel-msg", "");
-    $("feel-form").hidden = false; renderFeelForm();
+    $("feel-form").hidden = false; renderFeelForm(); ui2Watch("feel-card", true, true);
     $("feel-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
     (custom ? $("feel-other") : $("feel-lvl").children[0]).focus({ preventScroll: true });
   }
-  function closeFeel(all) { feelEdit = null; feelLvl = null; $("feel-form").hidden = true; if (all !== false) $("feelHint").hidden = true; }
+  function closeFeel(all) { feelEdit = null; feelLvl = null; $("feel-form").hidden = true; if (all !== false) $("feelHint").hidden = true; ui2Watch("feel-card", false); }
   function renderFeelForm() {
     [...$("feel-lvl").children].forEach((b) => b.setAttribute("aria-pressed", String(feelLvl === Number(b.dataset.v))));
     $("feelHint").hidden = !(feelEdit && !feelEdit.custom && feelLvl === 3 && FEEL_ALERT.includes(feelEdit.name));
@@ -2214,6 +2217,7 @@
       try {
         await putItem(obj); closeFeel(false); renderDay(); renderHist();
         msg("feel-msg", $T`Gespeichert: ${feelLabel(name)} (${lvlLabel(level)}) um ${time} Uhr.`);
+        ui2Saved($T`Gespeichert: ${feelLabel(name)} (${lvlLabel(level)}) um ${time} Uhr.`);
       } catch (e) { if (e.status !== 401) msg("feel-form-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
     });
   });
@@ -2237,7 +2241,105 @@
   });
 
   // ---------------------------------------------------------------- Tagesübersicht
-  function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); }
+  function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); ui2Render(); }
+
+  // ---------------------------------------------------------------- Neue Oberfläche (Test-Add-on „ui2“)
+  // Nur Darstellung: dieselben Karten und Formulare, anders angeordnet. Formulare öffnen sich als Fenster von unten.
+  var ui2Sheet = null;                                   // { id, sawForm, back }
+  const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return iso(d); };
+  function ui2On() { return document.body.classList.contains("addon-ui2"); }
+  function ui2NavMark() {
+    const t = document.body.dataset.ui2tab || "today";
+    document.querySelectorAll("#ui2-nav [data-ui2go]").forEach((b) => {
+      if (b.dataset.ui2go === t) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  }
+  function ui2Go(tab) {
+    ui2Close();
+    if (tab === "today") setTab("today"); else setTab("more", tab);
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("#ui2-nav [data-ui2go]").forEach((b) => b.addEventListener("click", () => ui2Go(b.dataset.ui2go)));
+  function ui2Open(id) {
+    if (!ui2On()) return;
+    if (ui2Sheet && ui2Sheet.id === id) return;
+    if (ui2Sheet) ui2Close();
+    if (document.body.dataset.ui2tab !== "today") setTab("today");
+    const card = $(id); card.classList.add("ui2-sheet"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    ui2Sheet = { id, sawForm: false, back: document.activeElement };
+    $("ui2-backdrop").hidden = false; document.body.classList.add("ui2-locked");
+    card.scrollTop = 0;
+    setTimeout(() => { const f = card.querySelector(".ui2-x"); if (f && !card.contains(document.activeElement)) f.focus({ preventScroll: true }); }, 50);
+  }
+  function ui2Close() {
+    if (!ui2Sheet) return;
+    const s = ui2Sheet, card = $(s.id); ui2Sheet = null;
+    card.classList.remove("ui2-sheet"); card.removeAttribute("role"); card.removeAttribute("aria-modal");
+    $("ui2-backdrop").hidden = true; document.body.classList.remove("ui2-locked");
+    if (s.id === "am-card" && amOpen) { amOpen = false; loadAm(); renderAm(); }
+    if (s.id === "pm-card" && pmOpen) { pmOpen = false; loadPm(); renderForm(); }
+    if (s.id === "feel-card" && !$("feel-form").hidden) closeFeel();
+    if (s.id === "jour-card" && jourEdit) { flushJour(); jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; }
+    if (s.back && document.contains(s.back)) s.back.focus({ preventScroll: true });
+  }
+  // Formular einer Karte geht auf oder zu. explicit: von der Person ausgelöst, dann darf das Fenster aufgehen.
+  function ui2Watch(id, formOpen, explicit) {
+    if (!ui2On()) return;
+    if (formOpen && explicit && (!ui2Sheet || ui2Sheet.id !== id)) ui2Open(id);
+    if (!ui2Sheet || ui2Sheet.id !== id) return;
+    if (formOpen) ui2Sheet.sawForm = true; else if (ui2Sheet.sawForm) ui2Close();
+  }
+  function ui2Saved(text) { if (ui2On()) msg("ui2-msg", text); }
+  function ui2Check(which) {
+    if (readOnly) return;
+    ui2Open(which === "am" ? "am-card" : "pm-card");
+    if (which === "am") openAm(); else openPm();
+  }
+  $("ui2-backdrop").addEventListener("click", ui2Close);
+  document.querySelectorAll(".ui2-x").forEach((b) => b.addEventListener("click", ui2Close));
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && ui2Sheet) { ev.preventDefault(); ui2Close(); } });
+  $("ui2-am-late").addEventListener("click", () => ui2Check("am"));
+  $("ui2-prev-week").addEventListener("click", () => shift(-7));
+  $("ui2-next-week").addEventListener("click", () => shift(Math.min(7, Math.round((parse(todayIso()) - parse(current)) / 864e5))));
+
+  function ui2Render() {
+    if (!ui2On() || !encKey) return;
+    // Wochenleiste: sieben Tage, der gewählte Tag mittendrin bzw. heute am rechten Rand
+    const today = todayIso(), back = Math.round((parse(today) - parse(current)) / 864e5);
+    const end = addDays(current, Math.min(3, back)), wk = $("ui2-week"); wk.textContent = "";
+    const fmtW = new Intl.DateTimeFormat(document.documentElement.lang || "de", { weekday: "short" });
+    for (let i = 6; i >= 0; i--) {
+      const k = addDays(end, -i), d = parse(k), v = dv(entries.get(k), "mood");
+      const b = el("button", "ui2-day"); b.type = "button";
+      b.append(fmtW.format(d).replace(/\.$/, ""), el("b", null, String(d.getDate())));
+      const dot = el("i", v == null ? null : v <= 3 ? "m1" : v <= 6 ? "m2" : "m3"); b.append(dot);
+      b.setAttribute("aria-label", fmtLong.format(d) + (v == null ? "" : ", " + $T`Stimmung ${v}`));
+      if (k === current) b.setAttribute("aria-current", "date");
+      if (k > today) b.disabled = true;
+      else b.addEventListener("click", () => { if (k !== current) { current = k; loadForm(); } });
+      wk.append(b);
+    }
+    $("ui2-next-week").disabled = current >= today;
+    // Auswahl
+    const e = entries.get(current), amDone = !!(e && e.am), pmDone = hasPm(e), isToday = current === today, hour = new Date().getHours();
+    const check = isToday ? (!amDone && hour < 17 ? "am" : "pm") : (!amDone && !pmDone ? "pm" : !amDone ? "am" : "pm");
+    const tiles = [];
+    if (check === "am") tiles.push({ t: $t("Check-in"), s: amDone ? $t("erledigt · ändern") : $t("am Morgen"), due: !amDone, go: () => ui2Check("am") });
+    else tiles.push({ t: $t("Check-out"), s: pmDone ? $t("erledigt · ändern") : isToday && hour < 17 ? $t("ab 17 Uhr") : isToday ? $t("jetzt dran") : $t("nachtragen"),
+      due: !pmDone && (!isToday || hour >= 17), go: () => ui2Check("pm") });
+    if (addonOn("feel")) { const n = feelsOn(current).length; tiles.push({ t: $t("Gefühl"), s: n ? $T`${n} an diesem Tag` : $t("mit Stärke"), go: () => { if (!readOnly) ui2Open("feel-card"); } }); }
+    if (addonOn("meds")) {
+      const md = medDay(current);
+      tiles.push({ t: $t("Tablette"), s: md.planned ? $T`${md.taken} von ${md.planned} genommen` : md.doses.length ? $T`${md.doses.length} eingetragen` : $t("eintragen"), go: () => ui2Go("meds") });
+    }
+    if (addonOn("journal")) { const n = jourOn(current).length; tiles.push({ t: $t("Journal"), s: n ? $T`${n} an diesem Tag` : $t("frei schreiben"), go: () => { if (!readOnly) { ui2Open("jour-card"); openJour(null); } } }); }
+    const box = $("ui2-tiles"); box.textContent = "";
+    tiles.forEach((x, i) => {
+      const b = el("button", "ui2-tile" + (x.due ? " due" : "") + (tiles.length % 2 && i === tiles.length - 1 ? " wide" : ""));
+      b.type = "button"; b.append(x.t, el("span", null, x.s)); b.disabled = readOnly; b.addEventListener("click", x.go); box.append(b);
+    });
+    $("ui2-am-late").hidden = !(check === "pm" && !amDone && !readOnly);
+  }
 
   // ---------------------------------------------------------------- Journal (Test-Add-on)
   // Einträge als Items „jour-<Datum>-<zufällig>“: { kind:"journal", date, time, title, text, private, created, updated }.
@@ -2344,8 +2446,8 @@
     const del = $("jour-del"); del.hidden = !jourEdit.id; delete del.dataset.armed; del.textContent = $t("Löschen");
     $("jour-prompt").hidden = !!(jourEdit.text || jourEdit.title); if (!$("jour-prompt").hidden) nextPrompt();
     msg("jour-msg", "");
-    $("jour-form").hidden = false; $("jour-new-row").hidden = true;
-    if (jourEdit.date !== current) { current = jourEdit.date; setTab("today"); loadForm(); }
+    $("jour-form").hidden = false; $("jour-new-row").hidden = true; ui2Watch("jour-card", true, true);
+    if (jourEdit.date !== current) { current = jourEdit.date; if (!ui2On()) setTab("today"); loadForm(); }
     $("jour-form").scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(() => $("jour-text").focus({ preventScroll: true }), 250);
   }
@@ -2386,7 +2488,7 @@
     ev.preventDefault();
     await saveJour();
     if (jourSaving) await jourSaving;
-    jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; renderJourDay();
+    jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; renderJourDay(); ui2Watch("jour-card", false);
   });
   $("jour-del").addEventListener("click", async () => {
     const b = $("jour-del");
@@ -2395,7 +2497,7 @@
     try {
       await dropItem(jourEdit.id); clearTimeout(jourTimer);
       jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false;
-      renderJourDay(); renderTimeline(); renderJourArch();
+      renderJourDay(); renderTimeline(); renderJourArch(); ui2Watch("jour-card", false);
     } catch (e) { msg("jour-msg", $t("Löschen hat nicht geklappt: ") + e.message); }
   });
   $("jour-prompt-next").addEventListener("click", nextPrompt);
@@ -2442,7 +2544,7 @@
   $("jour-arch-more").addEventListener("click", () => { jourArchLimit += 40; renderJourArch(); });
   function timelineRows(day) {
     const e = entries.get(day), rows = [];
-    if (e && e.am) rows.push({ t: hmOf(e.am.at), k: hmOf(e.am.at) || "00:00", cls: "tl-am", title: $t("Morgen-Check-in"), text: amSummary(e.am) });
+    if (e && e.am) rows.push({ t: hmOf(e.am.at), k: hmOf(e.am.at) || "00:00", cls: "tl-am", title: $t("Morgen-Check-in"), text: amSummary(e.am), open: "am" });
     if (addonOn("feel")) feelsOn(day).forEach((f) => rows.push({ t: f.time, k: f.time, cls: "tl-feel lvl-" + f.level + (FEEL_GOOD.includes(f.name) ? " good" : ""),
       title: feelLabel(f.name) + " · " + lvlLabel(f.level), text: f.trigger, feel: f }));
     if (addonOn("meds")) {
@@ -2452,7 +2554,7 @@
     }
     if (addonOn("journal")) jourOn(day).forEach((j) => rows.push({ t: j.time, k: j.time, cls: "tl-jour", title: $t("Journal: ") + jourHead(j) + (j.private ? " · " + $t("nur für mich") : ""),
       text: jourExcerpt(j, 140), jour: j }));
-    if (hasPm(e)) rows.push({ t: hmOf(e.pmAt), k: hmOf(e.pmAt) || "99:99", cls: "tl-pm", title: $t("Abend-Check-out"), text: pmSummary(e) + (e.note && pmSummary(e) !== e.note ? " · " + e.note : "") + (e.meds ? " · " + $t("Med.: ") + (MEDLABEL[e.meds] || e.meds) : "") });
+    if (hasPm(e)) rows.push({ t: hmOf(e.pmAt), k: hmOf(e.pmAt) || "99:99", cls: "tl-pm", title: $t("Abend-Check-out"), text: pmSummary(e) + (e.note && pmSummary(e) !== e.note ? " · " + e.note : "") + (e.meds ? " · " + $t("Med.: ") + (MEDLABEL[e.meds] || e.meds) : ""), open: "pm" });
     return rows.sort((a, b) => a.k.localeCompare(b.k));
   }
   function fillTimeline(ul, rows, editable) {
@@ -2460,9 +2562,9 @@
     rows.forEach((r) => {
       const li = el("li", "tl " + r.cls), time = el("span", "tl-t", r.t || "–"), body = el("div", "tl-b");
       body.append(el("b", null, r.title)); if (r.text) body.append(el("span", "tl-x", r.text));
-      if (editable && (r.feel || r.jour) && !readOnly) {
+      if (editable && (r.feel || r.jour || (r.open && ui2On())) && !readOnly) {
         const b = el("button", "tl-btn"); b.type = "button"; b.append(time, body);
-        b.title = $t("Bearbeiten"); b.addEventListener("click", () => (r.feel ? openFeel(r.feel) : openJour(r.jour))); li.append(b);
+        b.title = $t("Bearbeiten"); b.addEventListener("click", () => (r.feel ? openFeel(r.feel) : r.jour ? openJour(r.jour) : ui2Check(r.open))); li.append(b);
       } else li.append(time, body);
       ul.append(li);
     });
@@ -2470,6 +2572,7 @@
   function renderTimeline() {
     const fs = feelsOn(current), rows = timelineRows(current);
     fillTimeline($("timeline"), rows, true);
+    $("sumTitle").textContent = ui2On() ? (current === todayIso() ? $t("Heute bisher") : $t("An diesem Tag")) : $t("Tagesübersicht");
     $("sum-empty").hidden = rows.length > 0;
     let stat = "";
     if (fs.length && addonOn("feel")) {
@@ -2698,6 +2801,7 @@
     { k: "patterns", slug: "muster", name: $t("Muster"), text: $t("Jahresübersicht, Wochentage und Aktivitäten im Zusammenhang mit deiner Stimmung.") },
     { k: "therapy", slug: "therapie", name: $t("Therapie"), text: $t("Notizen für die nächste Sitzung und ein PDF-Bericht für die Therapie.") },
     // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
+    { k: "ui2", slug: "neue-oberflaeche", labs: true, name: $t("Neue Oberfläche"), text: $t("Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“ statt langer Seite. Deine Daten bleiben gleich.") },
     { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
   // Kopfwetter Labs (eigene Test-App) bringt die Testfunktionen ab Werk mit, sonst entscheidet das Konto (?labs=1)
@@ -2732,10 +2836,13 @@
   function addonState() { const p = items.get(PREFS_ID); return p && p.addons ? p.addons : addonDefaults(); }
   // Test-Add-ons wirken nur, wo Testfunktionen an sind (Kopfwetter Labs oder ?labs=1). In Labs eingeschaltet,
   // tauchen sie so nicht ungefragt in der normalen App auf; die Einstellung bleibt trotzdem gespeichert.
-  const addonVisible = (a, st) => !!st[a.k] && (!a.labs || labsOn());
+  // In Kopfwetter Labs ist die neue Oberfläche an, bis sie jemand ausschaltet
+  const addonSet = (a, st) => (a.k in st ? !!st[a.k] : a.k === "ui2" && BUILD_LABS);
+  const addonVisible = (a, st) => addonSet(a, st) && (!a.labs || labsOn());
   function addonOn(k) { const a = ADDONS.find((x) => x.k === k); return a ? addonVisible(a, addonState()) : !!addonState()[k]; }
   function applyAddons() {
     const st = addonState();
+    if (!addonVisible(ADDONS.find((a) => a.k === "ui2"), st)) ui2Close();
     ADDONS.forEach((a) => document.body.classList.toggle("addon-" + a.k, addonVisible(a, st)));
   }
   function addonInfoUrl(a) {
@@ -2754,7 +2861,7 @@
       if (/^https?:/.test(more.href) && (addonBase || P.native)) { more.target = "_blank"; more.rel = "noopener noreferrer"; }
       t.append(more);
       const sw = el("button", "switch"); sw.type = "button"; sw.setAttribute("role", "switch");
-      sw.setAttribute("aria-checked", String(!!st[a.k])); sw.setAttribute("aria-label", a.name); sw.disabled = readOnly;
+      sw.setAttribute("aria-checked", String(addonSet(a, st))); sw.setAttribute("aria-label", a.name); sw.disabled = readOnly;
       sw.append(el("span", "knob"));
       sw.addEventListener("click", () => toggleAddon(a, sw));
       li.append(t, sw); ul.append(li);
