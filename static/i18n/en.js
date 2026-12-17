@@ -464,7 +464,7 @@ window.KW_EN = {
 "Unruhe am Abend": "Restless in the evening",
 "Unruhig": "Restless",
 "Unter dieser Adresse antwortet kein Kopfwetter-Server, oder er erlaubt keine Verbindung aus der App (NATIVE_ORIGINS).": "No Kopfwetter server answers at this address, or it does not allow connections from the app (NATIVE_ORIGINS).",
-"Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“ statt langer Seite. Deine Daten bleiben gleich.": "Bottom bar, week strip and “What would you like to note?” instead of one long page. Your data stays the same.",
+"Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“. Ausschalten bringt die bisherige Ansicht zurück. Deine Daten bleiben gleich.": "Bottom bar, week strip and “What would you like to note?”. Turning it off brings back the previous layout. Your data stays the same.",
 "Verbunden": "Connected",
 "Vergessen/Nein": "Forgot/No",
 "Verlauf": "History",

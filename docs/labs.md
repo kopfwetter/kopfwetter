@@ -33,9 +33,10 @@ Versionsname: `<Version aus mobile/version.properties>-labs.<Pipeline-Nummer>`.
 
 ## Testfunktionen
 
+Die neue Oberfläche war bis 1.3.0 eine Testfunktion und ist jetzt für alle an.
+
 | Testfunktion | Was sie tut | In Labs |
 | --- | --- | --- |
-| Neue Oberfläche | Untere Leiste (Heute, Verlauf, Tabletten, Journal, Mehr), Wochenleiste, Auswahl „Was möchtest du festhalten?“, Formulare als Fenster von unten, „Heute bisher“ als Zeitleiste. Nur Darstellung, die Daten bleiben gleich. | an, bis du sie unter Mehr → Add-ons ausschaltest |
 | Journal | Einträge mit Impulsen, Suche nur auf dem Gerät, „nur für mich“ | aus, unter Mehr → Add-ons einschalten |
 
 ## Was anders ist

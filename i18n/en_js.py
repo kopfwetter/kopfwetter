@@ -652,7 +652,7 @@ EN = {
 "mit Stärke": "with intensity",
 "frei schreiben": "write freely",
 "Tablette": "Medication",
-"Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“ statt langer Seite. Deine Daten bleiben gleich.": "Bottom bar, week strip and “What would you like to note?” instead of one long page. Your data stays the same.",
+"Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“. Ausschalten bringt die bisherige Ansicht zurück. Deine Daten bleiben gleich.": "Bottom bar, week strip and “What would you like to note?”. Turning it off brings back the previous layout. Your data stays the same.",
 "Check-in gespeichert.": "Check-in saved.",
 "am Morgen": "in the morning",
 "Check-out gespeichert.": "Check-out saved.",
