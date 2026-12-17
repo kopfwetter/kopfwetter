@@ -1,4 +1,5 @@
 • Neue, übersichtlichere Oberfläche: untere Leiste mit Heute, Verlauf, Tabletten und Mehr
 • Wochenleiste zum schnellen Wechseln zwischen den Tagen
 • „Was möchtest du festhalten?“: Check-in, Check-out, Gefühl und Tablette mit einem Tipp
+• Verlauf zeigt die letzten 7 Tage, wahlweise 30 Tage oder 3 Monate
 • Die bisherige Ansicht lässt sich unter Mehr → Add-ons zurückholen

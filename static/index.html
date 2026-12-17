@@ -495,7 +495,14 @@
         <span class="msg" id="addons-msg" role="status"></span>
       </section>
       <section data-ui2="hist" class="card" aria-labelledby="chartTitle">
-        <div class="fhead"><h2 id="chartTitle">Letzte 30 Tage</h2><span class="small">Abendwerte; ohne Check-out die Werte vom Morgen</span>
+        <div class="fhead"><h2 id="chartTitle">Letzte 7 Tage</h2>
+          <div class="chips small-chips" id="range-pick" role="group" aria-label="Zeitraum für Diagramm und Verlauf">
+            <button type="button" class="chip" data-days="7" aria-pressed="true">7 Tage</button>
+            <button type="button" class="chip" data-days="30" aria-pressed="false">30 Tage</button>
+            <button type="button" class="chip" data-days="90" aria-pressed="false">3 Monate</button>
+          </div>
+        </div>
+        <div class="fhead"><span class="small">Abendwerte; ohne Check-out die Werte vom Morgen</span>
           <div class="legend"><span class="k-mood">Stimmung</span><span class="k-anx">Angst</span><span class="k-drive">Antrieb</span></div>
         </div>
         <div class="chartbox" id="chart"></div>
@@ -510,13 +517,6 @@
         <button class="btn quiet wide" id="jour-arch-more" type="button" hidden>Ältere Einträge anzeigen</button>
       </section>
 
-      <section data-ui2="hist" class="card" aria-labelledby="histTitle">
-        <h2 id="histTitle">Verlauf</h2>
-        <p class="small">Tippe auf einen Tag, um Check-in, Gefühle, Tabletten und Check-out mit Uhrzeit zu sehen.</p>
-        <ul class="hist" id="hist"></ul>
-        <button class="btn quiet wide" id="hist-more" type="button" hidden>Ältere Tage anzeigen</button>
-        <p class="empty" id="histEmpty">Noch keine Einträge. Wähle oben deine Werte für heute und speichere den ersten Eintrag.</p>
-      </section>
       <section data-ui2="hist" class="card" id="patterns-card" data-addon="patterns" aria-labelledby="patTitle">
         <div class="fhead"><h2 id="patTitle">Muster</h2>
           <div class="chips small-chips" id="pat-range" role="group" aria-label="Zeitraum für Wochentage und Aktivitäten">
@@ -540,6 +540,13 @@
           <ul class="pat-acts" id="pat-acts"></ul>
         </div>
         <p class="empty" id="pat-empty" hidden>Sobald du ein paar Wochen eingetragen hast, erscheinen hier Muster.</p>
+      </section>
+      <section data-ui2="hist" class="card" aria-labelledby="histTitle">
+        <h2 id="histTitle">Verlauf</h2>
+        <p class="small">Tippe auf einen Tag, um Check-in, Gefühle, Tabletten und Check-out mit Uhrzeit zu sehen.</p>
+        <ul class="hist" id="hist"></ul>
+        <button class="btn quiet wide" id="hist-more" type="button" hidden>Ältere Tage anzeigen</button>
+        <p class="empty" id="histEmpty">Noch keine Einträge. Wähle oben deine Werte für heute und speichere den ersten Eintrag.</p>
       </section>
       <section data-ui2="meds" class="card" id="med-card" data-addon="meds" aria-labelledby="medTitle">
         <div class="fhead"><h2 id="medTitle">Tabletten</h2><span class="small" id="med-day"></span></div>

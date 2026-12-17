@@ -667,6 +667,11 @@ EN = {
 "ab 17 Uhr": "from 5 pm",
 "Check-out": "Check-out",
 "nachtragen": "add later",
+"Letzte 7 Tage": "Last 7 days",
+"Letzte 30 Tage": "Last 30 days",
+"Letzte 3 Monate": "Last 3 months",
+"Verlauf von Stimmung, Angst und Antrieb über {0} Tage": "Mood, anxiety and drive over {0} days",
+"In diesem Zeitraum gibt es keine Einträge.": "No entries in this period.",
 }
 
 # Meldungen mit eingesetzten Werten (regulärer Ausdruck -> Ersatz)
