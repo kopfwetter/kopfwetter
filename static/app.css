@@ -85,12 +85,12 @@ textarea { min-height: 96px; resize: vertical; }
 .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--c); vertical-align: middle; margin-right: 6px; }
 .chartbox { overflow-x: auto; }
 svg.chart { width: 100%; height: auto; display: block; min-width: 320px; }
-svg.chart text { fill: var(--muted); font-family: var(--font-body); font-size: 11px; }
+svg.chart text { fill: var(--muted); font-family: var(--font-body); font-size: 15px; }
 svg.chart .grid { stroke: var(--line); }
 svg.chart .s-mood { stroke: var(--mood); fill: var(--mood); }
 svg.chart .s-anx { stroke: var(--anx); fill: var(--anx); }
 svg.chart .s-drive { stroke: var(--drive); fill: var(--drive); }
-svg.chart polyline { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+svg.chart polyline, svg.chart polyline[class] { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 svg.chart circle { stroke: none; }
 .empty { color: var(--muted); margin: 0; }
 

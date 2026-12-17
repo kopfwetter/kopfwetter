@@ -1050,26 +1050,42 @@
   });
 
   // ---------------------------------------------------------------- Diagramm
+  // Zeitraum für Diagramm und Verlauf: 7 Tage (Standard), 30 Tage oder 3 Monate, gemerkt auf diesem Gerät
+  const RANGES = { 7: "Letzte 7 Tage", 30: "Letzte 30 Tage", 90: "Letzte 3 Monate" };
+  let viewDays = (() => { try { const v = +localStorage.getItem("kw-range"); return RANGES[v] ? v : 7; } catch (e) { return 7; } })();
+  const rangeStart = () => { const d = parse(todayIso()); d.setDate(d.getDate() - (viewDays - 1)); return iso(d); };
+  function markRange() {
+    document.querySelectorAll("#range-pick .chip").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.days === viewDays)));
+    $("chartTitle").textContent = $t(RANGES[viewDays]);
+  }
+  document.querySelectorAll("#range-pick .chip").forEach((b) => b.addEventListener("click", () => {
+    viewDays = +b.dataset.days; histOlder = false; histLimit = 60;
+    try { localStorage.setItem("kw-range", String(viewDays)); } catch (e) { /* privater Modus: nur für diese Sitzung */ }
+    renderChart(); renderHist();
+  }));
   function renderChart() {
-    const box = $("chart"); box.textContent = "";
-    const end = parse(todayIso()); const days = [];
-    for (let i = 29; i >= 0; i--) { const d = new Date(end); d.setDate(d.getDate() - i); days.push(iso(d)); }
+    const box = $("chart"); box.textContent = ""; markRange();
+    const N = viewDays, end = parse(todayIso()); const days = [];
+    for (let i = N - 1; i >= 0; i--) { const d = new Date(end); d.setDate(d.getDate() - i); days.push(iso(d)); }
     if (!days.some((d) => entries.has(d))) {
       const p = document.createElement("p"); p.className = "empty";
       p.textContent = $t("Sobald du ein paar Tage eingetragen hast, siehst du hier deinen Verlauf."); box.append(p); return;
     }
     const NS = "http://www.w3.org/2000/svg";
     const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
-    const W = 640, H = 220, L = 28, R = 10, T = 12, B = 26;
-    const x = (i) => L + (i * (W - L - R)) / 29, y = (v) => T + ((10 - v) * (H - T - B)) / 9;
-    const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": $t("Verlauf von Stimmung, Angst und Antrieb über 30 Tage") });
+    const W = 640, H = 230, L = 30, R = 10, T = 12, B = 30;
+    const x = (i) => L + 8 + (i * (W - L - R - 16)) / (N - 1), y = (v) => T + ((10 - v) * (H - T - B)) / 9;
+    const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": $T`Verlauf von Stimmung, Angst und Antrieb über ${N} Tage` });
     [1, 5, 10].forEach((v) => {
       svg.append(el("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }));
       svg.append(el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, v));
     });
-    [0, 7, 14, 21, 29].forEach((i) => {
+    const ticks = N === 7 ? [0, 1, 2, 3, 4, 5, 6] : N === 30 ? [0, 7, 14, 21, 29] : [0, 30, 60, 89];
+    const fmtWd = new Intl.DateTimeFormat(document.documentElement.lang || "de", { weekday: "short" });
+    ticks.forEach((i) => {
       const d = parse(days[i]);
-      svg.append(el("text", { x: x(i), y: H - 6, "text-anchor": i === 0 ? "start" : i === 29 ? "end" : "middle" }, `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`));
+      svg.append(el("text", { x: x(i), y: H - 6, "text-anchor": i === 0 ? "start" : i === N - 1 ? "end" : "middle" },
+        N === 7 ? `${fmtWd.format(d).replace(/\.$/, "")} ${d.getDate()}.` : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`));
     });
     [["mood", "s-mood"], ["anxiety", "s-anx"], ["drive", "s-drive"]].forEach(([k, cls]) => {
       let seg = []; const segs = [];
@@ -1080,7 +1096,7 @@
       if (seg.length) segs.push(seg);
       segs.forEach((pts) => {
         if (pts.length > 1) svg.append(el("polyline", { class: cls, points: pts.map((p) => p.join(",")).join(" ") }));
-        pts.forEach((p) => svg.append(el("circle", { class: cls, cx: p[0], cy: p[1], r: 3 })));
+        pts.forEach((p) => svg.append(el("circle", { class: cls, cx: p[0], cy: p[1], r: N === 7 ? 4.5 : N === 30 ? 3 : 2 })));
       });
     });
     box.append(svg);
@@ -1088,7 +1104,7 @@
 
   // ---------------------------------------------------------------- Historie
   // Verlauf: eine kompakte Zeile pro Tag (Werte, Gefühle, Tabletten), aufklappbar zur Zeitleiste des Tages.
-  let histLimit = 60;
+  let histLimit = 60, histOlder = false;          // histOlder: auch Tage vor dem gewählten Zeitraum zeigen
   const histOpen = new Set();
   function histDays() {
     const days = new Set(entries.keys());
@@ -1128,16 +1144,19 @@
   }
   function renderHist() {
     const list = $("hist"); list.textContent = "";
-    const keys = histDays(), meds = addonOn("meds");
+    const all = histDays(), meds = addonOn("meds"), from = rangeStart();
+    const keys = histOlder ? all.slice(0, histLimit) : all.filter((k) => k >= from);
     list.classList.toggle("with-meds", meds);
-    $("histEmpty").hidden = keys.length > 0;
+    const he = $("histEmpty"); if (!he.dataset.orig) he.dataset.orig = he.textContent;
+    he.textContent = all.length ? $t("In diesem Zeitraum gibt es keine Einträge.") : he.dataset.orig;
+    he.hidden = keys.length > 0;
     if (keys.length) {
       const h = el("li", "hhead"); h.setAttribute("aria-hidden", "true");
       h.append(el("span", null, $t("Datum")), el("span", "k-mood", $t("Stimmung")), el("span", "k-anx", $t("Angst")), el("span", "k-drive", $t("Antrieb")),
         el("span", "hf", addonOn("feel") ? $t("Gefühle") : ""), el("span", "hm", meds ? $t("Tabletten") : ""));
       list.append(h);
     }
-    keys.slice(0, histLimit).forEach((k) => {
+    keys.forEach((k) => {
       const e = entries.get(k), li = el("li"), b = el("button", "hrow"), id = "hd-" + k;
       b.type = "button"; b.setAttribute("aria-expanded", String(histOpen.has(k))); b.setAttribute("aria-controls", id);
       const mood = histVal(e, "mood"); mood.classList.add("k-mood");
@@ -1162,11 +1181,14 @@
       });
       li.append(b, det); list.append(li);
     });
-    const more = $("hist-more");
-    more.hidden = keys.length <= histLimit;
-    more.textContent = $T`Ältere Tage anzeigen (${keys.length - histLimit} weitere)`;
+    const more = $("hist-more"), rest = all.length - keys.length;
+    more.hidden = rest <= 0;
+    more.textContent = $T`Ältere Tage anzeigen (${rest} weitere)`;
   }
-  $("hist-more").addEventListener("click", () => { histLimit += 60; renderHist(); });
+  $("hist-more").addEventListener("click", () => {
+    if (!histOlder) { histOlder = true; histLimit = Math.max(60, $("hist").querySelectorAll(".hrow").length + 30); } else histLimit += 60;
+    renderHist();
+  });
   function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); renderJourArch(); } }
 
   // ---------------------------------------------------------------- Sicherheitskopie

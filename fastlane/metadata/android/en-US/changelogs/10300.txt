@@ -1,4 +1,5 @@
 • New, clearer layout: bottom bar with Today, History, Medication and More
 • Week strip to switch between days quickly
 • “What would you like to note?”: check-in, check-out, feeling and medication with one tap
+• History shows the last 7 days, or 30 days or 3 months
 • The previous layout can be brought back under More → Add-ons
