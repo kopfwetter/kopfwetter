@@ -1,0 +1,4 @@
+• Neue, übersichtlichere Oberfläche: untere Leiste mit Heute, Verlauf, Tabletten und Mehr
+• Wochenleiste zum schnellen Wechseln zwischen den Tagen
+• „Was möchtest du festhalten?“: Check-in, Check-out, Gefühl und Tablette mit einem Tipp
+• Die bisherige Ansicht lässt sich unter Mehr → Add-ons zurückholen

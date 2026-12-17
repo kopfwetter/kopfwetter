@@ -2818,7 +2818,8 @@
     { k: "patterns", slug: "muster", name: $t("Muster"), text: $t("Jahresübersicht, Wochentage und Aktivitäten im Zusammenhang mit deiner Stimmung.") },
     { k: "therapy", slug: "therapie", name: $t("Therapie"), text: $t("Notizen für die nächste Sitzung und ein PDF-Bericht für die Therapie.") },
     // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
-    { k: "ui2", slug: "neue-oberflaeche", labs: true, name: $t("Neue Oberfläche"), text: $t("Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“ statt langer Seite. Deine Daten bleiben gleich.") },
+    // Ab 1.3.0 für alle an; wer ausschaltet, bekommt die bisherige lange Seite mit zwei Reitern
+    { k: "ui2", slug: "neue-oberflaeche", name: $t("Neue Oberfläche"), text: $t("Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“. Ausschalten bringt die bisherige Ansicht zurück. Deine Daten bleiben gleich.") },
     { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
   // Kopfwetter Labs (eigene Test-App) bringt die Testfunktionen ab Werk mit, sonst entscheidet das Konto (?labs=1)
@@ -2853,8 +2854,8 @@
   function addonState() { const p = items.get(PREFS_ID); return p && p.addons ? p.addons : addonDefaults(); }
   // Test-Add-ons wirken nur, wo Testfunktionen an sind (Kopfwetter Labs oder ?labs=1). In Labs eingeschaltet,
   // tauchen sie so nicht ungefragt in der normalen App auf; die Einstellung bleibt trotzdem gespeichert.
-  // In Kopfwetter Labs ist die neue Oberfläche an, bis sie jemand ausschaltet
-  const addonSet = (a, st) => (a.k in st ? !!st[a.k] : a.k === "ui2" && BUILD_LABS);
+  // Die neue Oberfläche ist an, bis sie jemand ausschaltet
+  const addonSet = (a, st) => (a.k in st ? !!st[a.k] : a.k === "ui2");
   const addonVisible = (a, st) => addonSet(a, st) && (!a.labs || labsOn());
   function addonOn(k) { const a = ADDONS.find((x) => x.k === k); return a ? addonVisible(a, addonState()) : !!addonState()[k]; }
   function applyAddons() {

@@ -38,6 +38,8 @@ def _heat() -> str:
 # Roadmap: (Status, Titel, Text). Status: done | doing | next
 ROADMAP = {
     "de": [
+        ("done", "Übersichtlichere Oberfläche",
+         "Untere Leiste mit Heute, Verlauf, Tabletten und Mehr, eine Wochenleiste und „Was möchtest du festhalten?“ statt einer langen Seite. Die bisherige Ansicht lässt sich unter Add-ons zurückholen."),
         ("done", "Entsperren per Fingerabdruck oder Face ID",
          "In der App schnell entsperren, ohne jedes Mal das Passwort einzugeben. Der Schlüssel bleibt geschützt auf dem Gerät und wird ungültig, sobald neue Fingerabdrücke angelernt werden."),
         ("done", "Android-App zum Herunterladen",
@@ -63,6 +65,8 @@ ROADMAP = {
         ("next", "Post-Quanten-Kryptografie", "Hybride, quantensichere Verfahren überall dort, wo öffentliche Schlüssel im Spiel sind."),
     ],
     "en": [
+        ("done", "Clearer layout",
+         "A bottom bar with Today, History, Medication and More, a week strip and “What would you like to note?” instead of one long page. The previous layout can be brought back under Add-ons."),
         ("done", "Unlock with fingerprint or Face ID",
          "Unlock the app quickly without typing your password every time. The key stays protected on the device and becomes invalid as soon as new fingerprints are added."),
         ("done", "Android app to download",
