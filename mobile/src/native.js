@@ -6,6 +6,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { installIfMissing } from "./subtle-polyfill.js";
@@ -49,6 +50,30 @@ const Bio = native ? registerPlugin("KwBiometric") : null;
 
 window.KopfwetterPlatform = {
   native,
+  // Benachrichtigungen werden auf dem Gerät geplant: der Server erfährt nie, wann jemand Tabletten nimmt.
+  notify: {
+    available: native,
+    async permission() {
+      try { return (await LocalNotifications.checkPermissions()).display; } catch (e) { return "denied"; }
+    },
+    async request() {
+      try { return (await LocalNotifications.requestPermissions()).display; } catch (e) { return "denied"; }
+    },
+    // list: [{ id, title, body, at: Date }] – ersetzt alle bisher geplanten
+    async replace(list) {
+      try {
+        const pending = await LocalNotifications.getPending();
+        if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+        if (!list.length) return;
+        await LocalNotifications.schedule({ notifications: list.map((n) => ({
+          id: n.id, title: n.title, body: n.body, schedule: { at: n.at, allowWhileIdle: true }, smallIcon: "ic_stat_kopfwetter", channelId: "kw-reminders",
+        })) });
+      } catch (e) { console.warn("Benachrichtigungen:", e && e.message); }
+    },
+    async setup(name, description) {
+      try { await LocalNotifications.createChannel({ id: "kw-reminders", name, description, importance: 4, visibility: 0 }); } catch (e) { /* iOS: keine Kanäle */ }
+    },
+  },
   bio: {
     async info() {
       if (!Bio) return { available: false, type: "none", stored: false };

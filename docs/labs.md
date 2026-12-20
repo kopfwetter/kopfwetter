@@ -38,6 +38,10 @@ Die neue Oberfläche war bis 1.3.0 eine Testfunktion und ist jetzt für alle an.
 | Testfunktion | Was sie tut | In Labs |
 | --- | --- | --- |
 | Journal | Einträge mit Impulsen, Suche nur auf dem Gerät, „nur für mich“ | aus, unter Mehr → Add-ons einschalten |
+| Erinnerungen | Termine und Aufgaben an einem Tag oder an Wochentagen, auf Heute abhakbar, optional mit Benachrichtigung | aus, unter Mehr → Add-ons einschalten |
+| Benachrichtigungen | Tabletten zur geplanten Zeit (solange nicht eingetragen) und Erinnerungen. Geplant auf dem Gerät für die nächsten 8 Tage, ohne Namen auf dem Sperrbildschirm, wenn nicht anders gewählt. Im Browser nur, solange Kopfwetter offen ist | aus, unter Mehr → Benachrichtigungen pro Gerät einschalten |
+| Eigene Aktivitäten | Im Check-out eigene Aktivitäten eintragen; zuletzt benutzte werden vorgeschlagen | an |
+| Nichts voreingestellt | Neue Konten ohne gespeicherte Einstellungen starten in Labs ohne eingeschaltete Add-ons | an |
 
 ## Was anders ist
 
@@ -55,3 +59,10 @@ Die neue Oberfläche war bis 1.3.0 eine Testfunktion und ist jetzt für alle an.
   Sichtbarkeit der Artefakte ein oder setzt `artifacts: access: developer` im Job android-labs.
 - Testfunktionen können Daten anlegen, die ältere App-Versionen nicht anzeigen. Sie gehen dabei nicht verloren.
 - iOS: Es gibt keine Labs-App. Dafür wären eine zweite Bundle-ID und ein eigener TestFlight-Eintrag nötig.
+
+## Hinweis zu Berechtigungen
+
+Für Benachrichtigungen ist das Plugin `@capacitor/local-notifications` in allen Android-Builds enthalten. Dadurch stehen
+`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` und `WAKE_LOCK` auch im Manifest der normalen App; abgefragt wird die
+Erlaubnis aber nur, wenn jemand in Labs Benachrichtigungen einschaltet. `SCHEDULE_EXACT_ALARM` ist bewusst entfernt
+(`tools:node="remove"`): Erinnerungen kommen dann mit wenigen Minuten Spielraum.

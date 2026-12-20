@@ -315,7 +315,7 @@
     return P.serverPattern.test(v) ? v : null;
   }
   async function switchServer(url) {
-    await bioOff();
+    await bioOff(); notifyClear();
     P.setServer(url);
     authToken = null;
     try { await P.clearToken(); } catch (e) { /* egal */ }
@@ -482,7 +482,7 @@
   });
   $("logout").addEventListener("click", async () => {
     if (authState && authState.demo) return endDemo();
-    await bioOff();                                   // wer sich abmeldet, will auch kein Entsperren per Biometrie
+    await bioOff(); notifyClear();                    // wer sich abmeldet, will auch kein Entsperren per Biometrie und keine Erinnerungen
     try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
     await sessionLost("");
   });
@@ -555,7 +555,7 @@
     });
   });
   $("lock-logout").addEventListener("click", async () => {
-    await bioOff();
+    await bioOff(); notifyClear();
     try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
     await sessionLost("");
   });
@@ -591,6 +591,7 @@
     });
   });
   async function endDemo() {
+    notifyClear();
     try { await api("POST", "/api/demo/end"); } catch (e) { /* läuft ohnehin ab */ }
     authState.user = null; await sessionLost($t("Die Demo wurde beendet und alle Daten sind gelöscht."));
   }
@@ -889,7 +890,7 @@
       try {
         const k = await deriveKeys($("d-pw").value, me.salt, me.kdf);
         await api("POST", "/api/account/delete", { authKey: k.authKey, code: $("d-code").value.trim() });
-        await bioOff();
+        await bioOff(); notifyClear();
         ["d-pw", "d-code"].forEach((id) => { $(id).value = ""; }); $("d-sure").checked = false;
         $("l-user").value = "";
         await sessionLost($t("Dein Konto und alle Einträge wurden gelöscht."));
@@ -971,7 +972,7 @@
     b.type = "button"; b.className = "chip"; b.textContent = $t(a); b.dataset.act = a;
     b.addEventListener("click", () => {
       const s = new Set(form.activities); s.has(a) ? s.delete(a) : s.add(a);
-      form.activities = ACTS.filter((x) => s.has(x)); renderForm();
+      form.activities = [...ACTS.filter((x) => s.has(x)), ...form.activities.filter((x) => !ACTS.includes(x))]; renderForm();
     });
     $("acts").appendChild(b);
   });
@@ -1004,6 +1005,7 @@
       $(v).textContent = form[k] ? form[k] + " / 10" : $t("noch nicht gewählt");
     });
     [...$("acts").children].forEach((b) => b.setAttribute("aria-pressed", String(form.activities.includes(b.dataset.act))));
+    renderOwnActs();
     [...$("meds").children].forEach((b) => b.setAttribute("aria-pressed", String(form.meds === b.dataset.v)));
     $("lowHint").hidden = !(form.mood && form.mood <= 2);
     const cur = entries.get(current);
@@ -1189,7 +1191,7 @@
     if (!histOlder) { histOlder = true; histLimit = Math.max(60, $("hist").querySelectorAll(".hrow").length + 30); } else histLimit += 60;
     renderHist();
   });
-  function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); renderJourArch(); } }
+  function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); renderJourArch(); renderNotify(); notifySync(); } }
 
   // ---------------------------------------------------------------- Sicherheitskopie
   function csv() {
@@ -1213,7 +1215,7 @@
   const EXPORT_FORMAT = "kopfwetter-export";
   const ENTRY_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const ASSESS_ID = /^[a-z0-9-]{8,40}$/;
-  const ITEM_ID_RE = /^(med-[a-z0-9]{8,16}|(dose|feel|crisis|jour)-\d{4}-\d{2}-\d{2}-[a-z0-9]{8,16}|sess-[a-z0-9]{8,16}|plan-crisis|prefs)$/;
+  const ITEM_ID_RE = /^(med-[a-z0-9]{8,16}|(dose|feel|crisis|jour)-\d{4}-\d{2}-\d{2}-[a-z0-9]{8,16}|sess-[a-z0-9]{8,16}|rem-[a-z0-9]{8,16}|plan-crisis|prefs)$/;
   const strip = (o, k) => { const c = { ...o }; delete c[k]; return c; };
   function fullExport() {
     const by = (a, b) => (a < b ? -1 : 1);
@@ -2263,7 +2265,241 @@
   });
 
   // ---------------------------------------------------------------- Tagesübersicht
-  function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); ui2Render(); }
+  function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); renderRem(); ui2Render(); }
+
+  // ---------------------------------------------------------------- Eigene Aktivitäten im Check-out (Labs)
+  // Gespeichert wie die festen Aktivitäten als Text in entry.activities. Zuletzt benutzte erscheinen als Vorschlag.
+  function ownActsRecent() {
+    const seen = new Map();
+    [...entries.keys()].sort().reverse().slice(0, 90).forEach((k) => (entries.get(k).activities || []).forEach((a) => {
+      if (!ACTS.includes(a) && !seen.has(a.toLocaleLowerCase())) seen.set(a.toLocaleLowerCase(), a);
+    }));
+    return [...seen.values()].slice(0, 12);
+  }
+  function renderOwnActs() {
+    const box = $("acts-own"); box.textContent = "";
+    const own = form.activities.filter((a) => !ACTS.includes(a)), shown = [...own];
+    if (labsOn()) ownActsRecent().forEach((a) => { if (!shown.some((x) => x.toLocaleLowerCase() === a.toLocaleLowerCase())) shown.push(a); });
+    shown.forEach((a) => {
+      const b = el("button", "chip own", a); b.type = "button"; b.setAttribute("aria-pressed", String(own.includes(a)));
+      b.addEventListener("click", () => {
+        form.activities = own.includes(a) ? form.activities.filter((x) => x !== a) : [...form.activities, a];
+        renderForm();
+      });
+      box.append(b);
+    });
+  }
+  function addOwnAct() {
+    const v = $("act-own").value.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!v) return;
+    const hit = ACTS.find((x) => $t(x).toLocaleLowerCase() === v.toLocaleLowerCase()) ||
+      form.activities.find((x) => x.toLocaleLowerCase() === v.toLocaleLowerCase());
+    if (!hit && form.activities.filter((x) => !ACTS.includes(x)).length >= 10) return;
+    if (!form.activities.includes(hit || v)) form.activities = [...form.activities, hit || v];
+    $("act-own").value = ""; renderForm(); $("act-own").focus();
+  }
+  $("act-add").addEventListener("click", addOwnAct);
+  $("act-own").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addOwnAct(); } });
+
+  // ---------------------------------------------------------------- Erinnerungen (Test-Add-on „remind“)
+  // Items „rem-<zufällig>“: { kind:"remind", title, type:"appt"|"task", date|null, days:[0..6]|[], time:"HH:MM"|"",
+  //   notify, lead (Minuten), done:[Tage], created, updated }. days nutzt Date.getDay() (0 = Sonntag).
+  const WEEK = [1, 2, 3, 4, 5, 6, 0];
+  let remEdit = null, remForm = null;
+  const remAll = () => [...items.values()].filter((i) => i.kind === "remind");
+  const remOn = (r, day) => (r.date ? r.date === day : (r.days || []).includes(parse(day).getDay()) && (!r.created || r.created <= day));
+  const remDone = (r, day) => (r.done || []).includes(day);
+  const remSort = (a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || a.title.localeCompare(b.title, LOC);
+  const fmtWdShort = new Intl.DateTimeFormat(LOC, { weekday: "short" });
+  function remWhenText(r) {
+    if (r.date) return fmtLong.format(parse(r.date));
+    const ds = r.days || [];
+    if (ds.length === 7) return $t("täglich");
+    if (ds.length === 5 && [1, 2, 3, 4, 5].every((d) => ds.includes(d))) return $t("werktags");
+    const ref = new Date(2026, 0, 4);    // ein Sonntag
+    return WEEK.filter((d) => ds.includes(d)).map((d) => { const x = new Date(ref); x.setDate(4 + d); return fmtWdShort.format(x).replace(/\.$/, ""); }).join(", ");
+  }
+  function remRow(r, day, list) {
+    const li = el("li"), row = el("div", "rem-row" + (day && remDone(r, day) ? " rem-done" : ""));
+    if (day) {
+      const c = el("button", "rem-check"); c.type = "button"; c.setAttribute("role", "checkbox");
+      c.setAttribute("aria-checked", String(remDone(r, day))); c.setAttribute("aria-label", $T`Erledigt: ${r.title}`);
+      c.disabled = readOnly; c.addEventListener("click", () => remToggleDone(r, day)); row.append(c);
+    }
+    const o = el("button", "rem-open"); o.type = "button"; o.disabled = readOnly;
+    o.append(el("span", "rt", list ? remWhenText(r) : r.time || "–"), el("span", "rh", r.title),
+      el("span", "rs", (r.type === "task" ? $t("Aufgabe") : $t("Termin")) + (list && r.time ? " · " + r.time : "") + (r.notify ? " · " + $t("mit Benachrichtigung") : "")));
+    o.addEventListener("click", () => openRem(r)); row.append(o); li.append(row); return li;
+  }
+  async function remToggleDone(r, day) {
+    if (readOnly) return;
+    const done = new Set(r.done || []); done.has(day) ? done.delete(day) : done.add(day);
+    const keep = [...done].sort().slice(-120);            // alte Häkchen nicht ewig mitschleppen
+    try { await putItem({ ...r, done: keep, updated: new Date().toISOString() }); renderRem(); notifySync(); }
+    catch (e) { msg("rem-msg", $t("Nicht gespeichert: ") + e.message); }
+  }
+  function renderRem() {
+    if (!addonOn("remind")) return;
+    const today = remAll().filter((r) => remOn(r, current)).sort(remSort);
+    const ul = $("rem-today"); ul.textContent = "";
+    today.forEach((r) => ul.append(remRow(r, current)));
+    $("rem-none").hidden = today.length > 0;
+    $("rem-none").textContent = current === todayIso() ? $t("Heute steht nichts an.") : $t("Für diesen Tag ist nichts geplant.");
+    const open = today.filter((r) => !remDone(r, current)).length;
+    $("rem-count").textContent = today.length ? $T`${open} offen` : "";
+    const all = remAll().filter((r) => r.days && r.days.length || !r.date || r.date >= todayIso())
+      .sort((a, b) => (a.date || "0000").localeCompare(b.date || "0000") || remSort(a, b));
+    const ua = $("rem-all"); ua.textContent = "";
+    all.forEach((r) => ua.append(remRow(r, null, true)));
+    if (!all.length) ua.append(el("li", "small", $t("Noch keine Erinnerungen.")));
+    $("rem-new").disabled = readOnly;
+  }
+  $("rem-all-toggle").addEventListener("click", () => {
+    const b = $("rem-all-toggle"), open = $("rem-all").hidden; $("rem-all").hidden = !open; b.setAttribute("aria-expanded", String(open));
+    b.textContent = open ? $t("Alle ausblenden") : $t("Alle Erinnerungen");
+  });
+  // Wochentage-Knöpfe
+  (() => {
+    const ref = new Date(2026, 0, 4);
+    WEEK.forEach((d) => {
+      const x = new Date(ref); x.setDate(4 + d);
+      const b = el("button", "chip", fmtWdShort.format(x).replace(/\.$/, "")); b.type = "button"; b.dataset.day = String(d);
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => { const s = new Set(remForm.days); s.has(d) ? s.delete(d) : s.add(d); remForm.days = [...s]; renderRemForm(); });
+      $("rem-days").append(b);
+    });
+  })();
+  function renderRemForm() {
+    [...$("rem-type").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.type === remForm.type)));
+    [...$("rem-when").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.when === remForm.when)));
+    [...$("rem-days").children].forEach((b) => b.setAttribute("aria-pressed", String(remForm.days.includes(+b.dataset.day))));
+    $("rem-date-row").hidden = remForm.when !== "date"; $("rem-days-row").hidden = remForm.when !== "days";
+    $("rem-lead-row").hidden = !$("rem-notify").checked;
+  }
+  $("rem-type").addEventListener("click", (ev) => { const b = ev.target.closest("[data-type]"); if (b) { remForm.type = b.dataset.type; renderRemForm(); } });
+  $("rem-when").addEventListener("click", (ev) => { const b = ev.target.closest("[data-when]"); if (b) { remForm.when = b.dataset.when; renderRemForm(); } });
+  $("rem-notify").addEventListener("change", renderRemForm);
+  function openRem(r) {
+    if (readOnly) return;
+    remEdit = r || null;
+    remForm = { type: r ? r.type || "appt" : "appt", when: r && !r.date ? "days" : "date", days: r ? (r.days || []).slice() : [] };
+    $("rem-title").value = r ? r.title : ""; $("rem-date").value = r && r.date ? r.date : current;
+    $("rem-time").value = r ? r.time || "" : ""; $("rem-notify").checked = !!(r && r.notify); $("rem-lead").value = String(r ? r.lead || 0 : 0);
+    $("rem-del").hidden = !r; delete $("rem-del").dataset.armed; $("rem-del").textContent = $t("Löschen");
+    msg("rem-msg", ""); $("rem-form").hidden = false; $("rem-actions").hidden = true; $("rem-card").classList.add("editing"); renderRemForm();
+    if (ui2On()) ui2Open("rem-card");
+    $("rem-form").scrollIntoView({ behavior: "smooth", block: "nearest" }); setTimeout(() => $("rem-title").focus({ preventScroll: true }), 200);
+  }
+  function closeRem() { remEdit = null; $("rem-form").hidden = true; $("rem-actions").hidden = false; $("rem-card").classList.remove("editing"); if (ui2Sheet && ui2Sheet.id === "rem-card") ui2Close(); }
+  $("rem-new").addEventListener("click", () => openRem(null));
+  $("rem-cancel").addEventListener("click", closeRem);
+  $("rem-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("rem-title").value.trim();
+    if (!title) return msg("rem-msg", $t("Bitte gib ein, woran du erinnert werden möchtest."));
+    if (remForm.when === "date" && !$("rem-date").value) return msg("rem-msg", $t("Bitte wähle ein Datum."));
+    if (remForm.when === "days" && !remForm.days.length) return msg("rem-msg", $t("Bitte wähle mindestens einen Wochentag."));
+    const now = new Date().toISOString();
+    const r = { ...(remEdit || {}), kind: "remind", id: remEdit ? remEdit.id : "rem-" + rnd(), title, type: remForm.type,
+      date: remForm.when === "date" ? $("rem-date").value : null, days: remForm.when === "days" ? remForm.days.slice().sort() : [],
+      time: $("rem-time").value || "", notify: $("rem-notify").checked, lead: +$("rem-lead").value || 0,
+      done: remEdit ? remEdit.done || [] : [], created: remEdit ? remEdit.created || todayIso() : todayIso(), updated: now };
+    try {
+      await putItem(r); closeRem(); renderRem(); notifySync();
+      msg("rem-msg", ""); if (ui2On()) ui2Saved($T`Gespeichert: ${title}`);
+      if (r.notify && !notifyCfg().rem) msg(ui2On() ? "ui2-msg" : "rem-msg", $t("Gespeichert. Damit die Benachrichtigung kommt, schalte sie unter Mehr → Benachrichtigungen ein."));
+    } catch (e) { msg("rem-msg", $t("Nicht gespeichert: ") + e.message); }
+  });
+  $("rem-del").addEventListener("click", async () => {
+    const b = $("rem-del");
+    if (!remEdit) return;
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = $t("Wirklich löschen?"); return; }
+    try { await dropItem(remEdit.id); closeRem(); renderRem(); notifySync(); } catch (e) { msg("rem-msg", $t("Löschen hat nicht geklappt: ") + e.message); }
+  });
+
+  // ---------------------------------------------------------------- Benachrichtigungen (Labs)
+  // Pro Gerät geplant: App über @capacitor/local-notifications (auch wenn die App zu ist), Browser nur solange offen.
+  // Inhalt standardmäßig ohne Namen, damit auf dem Sperrbildschirm niemand mitliest.
+  const NOTIFY_KEY = "kw-notify";
+  const notifyCfg = () => { try { return { meds: false, rem: false, details: false, ...JSON.parse(localStorage.getItem(NOTIFY_KEY) || "{}") }; } catch (e) { return { meds: false, rem: false, details: false }; } };
+  const notifySave = (c) => { try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(c)); } catch (e) { /* privater Modus */ } };
+  const NP = P.notify || { available: false };
+  const webNotify = !NP.available && "Notification" in window;
+  let notifySig = "", notifyTimers = [], notifyTimer = null;
+  const nid = (str) => { let h = 2166136261; for (const c of str) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 1) || 1; };
+  async function notifyPermission() {
+    if (NP.available) return NP.permission();
+    if (webNotify) return Notification.permission === "default" ? "prompt" : Notification.permission;
+    return "denied";
+  }
+  async function notifyRequest() {
+    if (NP.available) { await NP.setup($t("Erinnerungen"), $t("Tabletten und Erinnerungen aus Kopfwetter")); return NP.request(); }
+    if (webNotify) return Notification.requestPermission();
+    return "denied";
+  }
+  function notifyPlan() {
+    const c = notifyCfg(), out = [], now = Date.now() + 30e3, det = c.details;
+    if (!labsOn() || !encKey) return out;
+    for (let i = 0; i < 8; i++) {
+      const d = parse(todayIso()); d.setDate(d.getDate() + i); const day = iso(d);
+      if (c.meds && addonOn("meds")) {
+        const byTime = new Map();
+        medsActive().forEach((m) => slotsFor(m, day).forEach((s) => {
+          if (s.dose || !s.planned) return;
+          if (!byTime.has(s.planned)) byTime.set(s.planned, []); byTime.get(s.planned).push(m);
+        }));
+        byTime.forEach((ms, t) => {
+          const at = new Date(`${day}T${t}:00`);
+          if (+at > now) out.push({ id: nid("med|" + day + "|" + t), at, title: det ? ms.map((m) => m.name).join(", ") : "Kopfwetter",
+            body: det ? $T`${t} Uhr · ${ms.map((m) => m.dose).filter(Boolean).join(", ") || $t("geplante Einnahme")}` : $t("Zeit für deine Tabletten") });
+        });
+      }
+      if (c.rem && addonOn("remind")) remAll().filter((r) => r.notify && remOn(r, day) && !remDone(r, day)).forEach((r) => {
+        const at = new Date(`${day}T${r.time || "09:00"}:00`); at.setMinutes(at.getMinutes() - (r.lead || 0));
+        if (+at > now) out.push({ id: nid("rem|" + r.id + "|" + day), at, title: det ? r.title : "Kopfwetter",
+          body: det ? (r.time ? $T`${r.time} Uhr` : $t("heute")) : $t("Du hast eine Erinnerung") });
+      });
+    }
+    return out.sort((a, b) => a.at - b.at).slice(0, 60);
+  }
+  function notifySync() {
+    clearTimeout(notifyTimer);
+    notifyTimer = setTimeout(async () => {
+      const list = notifyPlan(), sig = JSON.stringify(list.map((n) => [n.id, +n.at, n.title, n.body]));
+      if (sig === notifySig) return;
+      notifySig = sig;
+      if (NP.available) { if (list.length || sig !== "[]") await NP.replace(list); return; }
+      notifyTimers.forEach(clearTimeout); notifyTimers = [];
+      if (!webNotify || Notification.permission !== "granted") return;
+      list.filter((n) => n.at - Date.now() < 864e5).forEach((n) => notifyTimers.push(setTimeout(() => {
+        try { new Notification(n.title, { body: n.body, tag: String(n.id), icon: "/static/icons/icon.svg" }); } catch (e) { /* egal */ }
+      }, n.at - Date.now())));
+    }, 600);
+  }
+  function notifyClear() {
+    notifySig = ""; notifyTimers.forEach(clearTimeout); notifyTimers = [];
+    if (NP.available) NP.replace([]);
+  }
+  async function renderNotify() {
+    if (!labsOn()) return;
+    const c = notifyCfg(), perm = await notifyPermission();
+    $("notify-meds").checked = c.meds; $("notify-rem").checked = c.rem; $("notify-details").checked = c.details;
+    $("notify-web").hidden = NP.available;
+    $("notify-status").textContent = perm === "denied"
+      ? (NP.available ? $t("Benachrichtigungen sind für Kopfwetter in den Einstellungen des Telefons ausgeschaltet.") : $t("Dieser Browser zeigt keine Benachrichtigungen an oder du hast sie für Kopfwetter abgelehnt."))
+      : (c.meds || c.rem) && perm === "granted" ? $t("Eingeschaltet. Geplant werden jeweils die nächsten 8 Tage.") : $t("Ausgeschaltet. Wähle aus, woran Kopfwetter dich erinnern soll.");
+  }
+  ["notify-meds", "notify-rem", "notify-details"].forEach((id) => $(id).addEventListener("change", async () => {
+    const c = notifyCfg(), key = { "notify-meds": "meds", "notify-rem": "rem", "notify-details": "details" }[id];
+    c[key] = $(id).checked;
+    if ((key === "meds" || key === "rem") && c[key]) {
+      const p = await notifyRequest();
+      if (p !== "granted") { c[key] = false; $(id).checked = false; msg("notify-msg", $t("Ohne Erlaubnis kann Kopfwetter keine Benachrichtigungen zeigen.")); }
+      else msg("notify-msg", "");
+    }
+    notifySave(c); notifySig = ""; await renderNotify(); notifySync();
+  }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && encKey) notifySync(); });
 
   // ---------------------------------------------------------------- Neue Oberfläche (Test-Add-on „ui2“)
   // Nur Darstellung: dieselben Karten und Formulare, anders angeordnet. Formulare öffnen sich als Fenster von unten.
@@ -2301,6 +2537,7 @@
     if (s.id === "am-card" && amOpen) { amOpen = false; loadAm(); renderAm(); }
     if (s.id === "pm-card" && pmOpen) { pmOpen = false; loadPm(); renderForm(); }
     if (s.id === "feel-card" && !$("feel-form").hidden) closeFeel();
+    if (s.id === "rem-card" && !$("rem-form").hidden) { remEdit = null; $("rem-form").hidden = true; $("rem-actions").hidden = false; $("rem-card").classList.remove("editing"); }
     if (s.id === "jour-card" && jourEdit) { flushJour(); jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; }
     if (s.back && document.contains(s.back)) s.back.focus({ preventScroll: true });
   }
@@ -2842,6 +3079,7 @@
     // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
     // Ab 1.3.0 für alle an; wer ausschaltet, bekommt die bisherige lange Seite mit zwei Reitern
     { k: "ui2", slug: "neue-oberflaeche", name: $t("Neue Oberfläche"), text: $t("Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“. Ausschalten bringt die bisherige Ansicht zurück. Deine Daten bleiben gleich.") },
+    { k: "remind", slug: "erinnerungen", labs: true, name: $t("Erinnerungen"), text: $t("Termine und Aufgaben an einem Tag oder an festen Wochentagen, auf Heute sichtbar und auf Wunsch mit Benachrichtigung.") },
     { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
   // Kopfwetter Labs (eigene Test-App) bringt die Testfunktionen ab Werk mit, sonst entscheidet das Konto (?labs=1)
@@ -2869,6 +3107,7 @@
   let siteBase = "";
   // Ohne gespeicherte Einstellung (Konten von vor den Add-ons): an, was schon Daten hat
   function addonDefaults() {
+    if (labsOn()) return { feel: false, tests: false, meds: false, patterns: false, therapy: false, journal: false, remind: false };   // Labs: beim ersten Öffnen ist nichts an
     const all = [...items.values()];
     return { feel: all.some((i) => i.kind === "feel"), tests: assessments.size > 0, meds: all.some((i) => i.kind === "med" || i.kind === "dose"),
       patterns: false, therapy: all.some((i) => i.kind === "sess"), journal: all.some((i) => i.kind === "journal") };
@@ -2884,6 +3123,7 @@
     const st = addonState();
     if (!addonVisible(ADDONS.find((a) => a.k === "ui2"), st)) ui2Close();
     ADDONS.forEach((a) => document.body.classList.toggle("addon-" + a.k, addonVisible(a, st)));
+    document.body.classList.toggle("labs", labsOn());
     ui2Place();
   }
   function addonInfoUrl(a) {
