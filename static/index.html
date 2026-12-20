@@ -269,6 +269,54 @@
         <div class="ui2-tiles" id="ui2-tiles"></div>
         <div class="actions" id="ui2-pick-actions"><button class="btn quiet" id="ui2-am-late" type="button" hidden>Check-in nachtragen</button><span class="msg" id="ui2-msg" role="status"></span></div>
       </section>
+
+      <section class="card" id="rem-card" data-addon="remind" aria-labelledby="remTitle">
+        <div class="fhead"><h2 id="remTitle">Erinnerungen</h2><span class="small" id="rem-count"></span></div>
+        <ul class="rem-list" id="rem-today"></ul>
+        <p class="small" id="rem-none">Für diesen Tag ist nichts geplant.</p>
+        <div class="actions" id="rem-actions">
+          <button class="btn" id="rem-new" type="button">Neue Erinnerung</button>
+          <button class="btn quiet" id="rem-all-toggle" type="button" aria-expanded="false">Alle Erinnerungen</button>
+        </div>
+        <ul class="rem-list rem-all" id="rem-all" hidden></ul>
+        <form class="form" id="rem-form" hidden autocomplete="off">
+          <label class="fl" for="rem-title">Was?</label>
+          <input id="rem-title" type="text" maxlength="120" required placeholder="z. B. Termin Hausarztpraxis, Rezept abholen">
+          <div class="field"><span class="fl">Art</span>
+            <div class="chips" id="rem-type" role="group" aria-label="Art">
+              <button type="button" class="chip" data-type="appt" aria-pressed="true">Termin</button>
+              <button type="button" class="chip" data-type="task" aria-pressed="false">Aufgabe</button>
+            </div>
+          </div>
+          <div class="field"><span class="fl">Wann?</span>
+            <div class="chips" id="rem-when" role="group" aria-label="Wann">
+              <button type="button" class="chip" data-when="date" aria-pressed="true">An einem Tag</button>
+              <button type="button" class="chip" data-when="days" aria-pressed="false">An Wochentagen</button>
+            </div>
+          </div>
+          <div id="rem-date-row"><label class="fl" for="rem-date">Datum</label><input id="rem-date" type="date"></div>
+          <div id="rem-days-row" hidden><div class="chips rem-days" id="rem-days" role="group" aria-label="Wochentage"></div></div>
+          <label class="fl" for="rem-time">Uhrzeit <span class="small">(optional)</span></label>
+          <input id="rem-time" type="time">
+          <label class="check"><input type="checkbox" id="rem-notify"> Benachrichtigen</label>
+          <div id="rem-lead-row" hidden>
+            <label class="fl" for="rem-lead">Wann benachrichtigen?</label>
+            <select id="rem-lead">
+              <option value="0">Zur Uhrzeit</option>
+              <option value="15">15 Minuten vorher</option>
+              <option value="60">1 Stunde vorher</option>
+              <option value="1440">1 Tag vorher</option>
+            </select>
+            <p class="small">Ohne Uhrzeit kommt die Benachrichtigung um 9 Uhr. Benachrichtigungen schaltest du unter Mehr ein.</p>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="rem-save" type="submit">Speichern</button>
+            <button class="btn" id="rem-cancel" type="button">Abbrechen</button>
+            <button class="btn danger" id="rem-del" type="button" hidden>Löschen</button>
+            <span class="msg" id="rem-msg" role="status"></span>
+          </div>
+        </form>
+      </section>
       <section class="card" id="am-card" aria-labelledby="amTitle">
         <div class="fhead"><h2 id="amTitle">Morgen-Check-in</h2><span class="small" id="am-time"></span><button class="iconbtn ui2-x" type="button" aria-label="Schließen">×</button></div>
         <div class="stack" id="am-done" hidden>
@@ -399,7 +447,14 @@
 
         <p class="hint" id="lowHint" hidden>Heute ist ein schwerer Tag. Du musst das nicht allein tragen: Die Telefonseelsorge ist rund um die Uhr erreichbar, kostenlos und anonym, unter 0800 111 0 111 oder 0800 111 0 222.</p>
 
-        <div class="field"><span class="fl">Was hast du heute gemacht?</span><div class="chips" id="acts"></div></div>
+        <div class="field"><span class="fl">Was hast du heute gemacht?</span><div class="chips" id="acts"></div>
+          <div class="chips" id="acts-own"></div>
+          <div class="act-own labs-block">
+            <label class="sr-only" for="act-own">Eigene Aktivität</label>
+            <input id="act-own" type="text" maxlength="40" placeholder="Eigene Aktivität, z. B. Lesen">
+            <button class="btn" id="act-add" type="button">Hinzufügen</button>
+          </div>
+        </div>
         <div class="field" data-addon="meds"><span class="fl">Medikamente <span class="small">(Tagesüberblick; einzelne Einnahmen mit Uhrzeit unter „Verlauf &amp; mehr“ → „Tabletten“)</span></span><div class="meds" id="meds"></div></div>
         <div class="field">
           <label class="fl" for="note">Notiz</label>
@@ -651,6 +706,16 @@
         <p class="small">Hier gibst du neue Konten frei. Einträge anderer Konten kannst du nicht sehen: Sie sind mit deren Passwort verschlüsselt.</p>
         <ul class="users" id="users"></ul>
         <span class="msg" id="admin-msg" role="status"></span>
+      </section>
+      <section class="card labs-block" id="notify-card" aria-labelledby="notifyTitle">
+        <div class="fhead"><h2 id="notifyTitle">Benachrichtigungen</h2><span class="labs-badge">Test</span></div>
+        <p class="small" id="notify-status"></p>
+        <label class="check" data-addon="meds"><input type="checkbox" id="notify-meds"> Tabletten zur geplanten Zeit, solange sie noch nicht eingetragen sind</label>
+        <label class="check" data-addon="remind"><input type="checkbox" id="notify-rem"> Erinnerungen, bei denen „Benachrichtigen“ an ist</label>
+        <label class="check"><input type="checkbox" id="notify-details"> Medikamentennamen und Titel in der Benachrichtigung zeigen</label>
+        <p class="small">Ohne diesen Haken steht in der Benachrichtigung nur „Zeit für deine Tabletten“ oder „Du hast eine Erinnerung“, damit auf dem Sperrbildschirm niemand mitliest. Die Zeiten werden auf diesem Gerät geplant, der Server erfährt nichts davon. Die Einstellung gilt nur für dieses Gerät.</p>
+        <p class="small" id="notify-web" hidden>Im Browser kommen Benachrichtigungen nur, solange Kopfwetter geöffnet ist. Zuverlässig klappt es in der App.</p>
+        <span class="msg" id="notify-msg" role="status"></span>
       </section>
       <section class="card ui2-block" id="ui2-account" aria-labelledby="ui2AccTitle">
         <h2 id="ui2AccTitle">Konto</h2>
