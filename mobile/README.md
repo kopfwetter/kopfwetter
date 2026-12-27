@@ -1,105 +1,103 @@
-# Kopfwetter für iOS und Android (Capacitor 8)
+# Kopfwetter for iOS and Android (Capacitor 8)
 
-Die App enthält dieselbe Oberfläche wie die Website (`../static`). Sie wird beim Bauen in die App kopiert, statt nur die
-Website anzuzeigen. Die App spricht über HTTPS mit deinem Server. Einträge und Tests sind wie im Browser
-Ende-zu-Ende verschlüsselt.
+The app contains the same interface as the website (`../static`). It is copied into the app when building, instead of
+merely displaying the website. The app talks to your server over HTTPS. As in the browser, entries and tests are
+end-to-end encrypted.
 
 | | Web | App |
 |---|---|---|
-| Anmeldung | HttpOnly-Cookie, 12 h | Bearer-Token im **Keychain / Android Keystore**, 7 Tage (`NATIVE_SESSION_HOURS`) |
-| Verschlüsselung | WebCrypto | WebCrypto, bei Bedarf ein bitgleicher Ersatz (noble, auditiert) |
-| PDF/CSV | Download | Teilen-Menü (Dateien, Mail, AirDrop, Drucken …). Die Kopie im App-Cache wird nach 2 Minuten gelöscht |
-| Cloud-Backup | – | auf Android abgeschaltet (Schlüssel bleiben auf dem Gerät) |
+| Sign-in | HttpOnly cookie, 12 h | Bearer token in the **Keychain / Android Keystore**, 7 days (`NATIVE_SESSION_HOURS`) |
+| Encryption | WebCrypto | WebCrypto, with a bit-identical replacement if needed (noble, audited) |
+| PDF/CSV | Download | Share menu (Files, Mail, AirDrop, Print …). The copy in the app cache is deleted after 2 minutes |
+| Cloud backup | – | switched off on Android (keys stay on the device) |
 
-## Voraussetzungen
+## Requirements
 
-- Node.js 20 oder neuer
-- **iOS:** ein Mac mit aktuellem Xcode. Für echte Geräte und den App Store: Apple Developer Program (99 USD/Jahr). Der Simulator ist kostenlos.
-- **Android:** Android Studio (SDK 36). Für Google Play: einmalig 25 USD.
-- Dein Server muss per **HTTPS mit gültigem Zertifikat** erreichbar sein (zum Beispiel über den Cloudflare Tunnel).
+- Node.js 20 or later
+- **iOS:** a Mac with a current Xcode. For real devices and the App Store: Apple Developer Program (99 USD/year). The simulator is free.
+- **Android:** Android Studio (SDK 36). For Google Play: 25 USD once.
+- Your server must be reachable over **HTTPS with a valid certificate** (for example through the Cloudflare Tunnel).
 
-## Einrichten
+## Setup
 
-1. **Server-Adresse** in `app.config.json`: voreingestellt ist `"server": "https://kopfwetter.app"`.
-2. **App-ID** in `capacitor.config.json` prüfen (`app.kopfwetter`). Nimm eine Domain, die dir gehört, in umgekehrter
-   Schreibweise. Nach der ersten Veröffentlichung lässt sie sich nicht mehr ändern. Wenn du sie änderst, auch in
-   `android/app/build.gradle` (`applicationId`, `namespace`) und im Xcode-Projekt (Bundle Identifier) anpassen.
-3. Bauen und öffnen:
+1. **Server address** in `app.config.json`: the default is `"server": "https://kopfwetter.app"`.
+2. Check the **app ID** in `capacitor.config.json` (`app.kopfwetter`). Use a domain you own, in reverse notation. It can't
+   be changed after the first release. If you change it, also change it in `android/app/build.gradle` (`applicationId`,
+   `namespace`) and in the Xcode project (bundle identifier).
+3. Build and open:
 
 ```bash
 npm install
-npm run ios        # baut www/, synchronisiert und öffnet Xcode
-npm run android    # baut www/, synchronisiert und öffnet Android Studio
+npm run ios        # builds www/, syncs and opens Xcode
+npm run android    # builds www/, syncs and opens Android Studio
 ```
 
-In Xcode: Team unter *Signing & Capabilities* wählen und dann Run (Simulator oder iPhone).
-In Android Studio: Run (Emulator oder Gerät).
+In Xcode: choose the team under *Signing & Capabilities*, then Run (simulator or iPhone).
+In Android Studio: Run (emulator or device).
 
-**Teste zuerst im Simulator,** ob die Anmeldung klappt und oben „Ende-zu-Ende verschlüsselt“ steht.
+**Test in the simulator first** that signing in works and "End-to-end encrypted" is shown at the top.
 
-Nach jeder Änderung an der Weboberfläche (`../static`) genügt `npm run sync` und ein neuer Build.
+After every change to the web interface (`../static`), `npm run sync` and a new build are enough.
 
-## Android-App bauen (GitLab CI)
+## Building the Android app (GitLab CI)
 
-Die Android-App wird in der GitLab-Pipeline gebaut, lokal ist kein Android Studio nötig. Die vollständige Anleitung –
-Signaturschlüssel, CI/CD-Variablen, Debug- und Release-Builds, Versionsnummern aus dem Tag, Google Play, Fehlersuche –
-steht in [`docs/android-release.md`](../docs/android-release.md), Google Play in [`docs/play-store.md`](../docs/play-store.md), F-Droid in [`docs/fdroid.md`](../docs/fdroid.md).
+The Android app is built in the GitLab pipeline; you don't need Android Studio locally. The full guide (signing key, CI/CD
+variables, debug and release builds, version numbers from the tag, Google Play, troubleshooting) is in
+[`docs/android-release.md`](../docs/android-release.md), Google Play in [`docs/play-store.md`](../docs/play-store.md), F-Droid in [`docs/fdroid.md`](../docs/fdroid.md).
 
-Kurz: Debug-APK über den manuellen Job `android-debug`; Release mit `git tag -a v1.2.3 -m "…" && git push origin v1.2.3`
-(ergibt versionName `1.2.3`, versionCode `10203`).
+In short: debug APK via the manual job `android-debug`; release with `git tag -a v1.2.3 -m "…" && git push origin v1.2.3`
+(gives versionName `1.2.3`, versionCode `10203`).
 
-## iOS-App bauen (GitLab CI)
+## Building the iOS app (GitLab CI)
 
-Die iOS-App baut die Pipeline auf den macOS-Runnern von GitLab, mit fastlane für Signatur und TestFlight-Upload.
-Apple-Konto, API-Schlüssel, Zertifikate und Veröffentlichung: [`docs/ios-release.md`](../docs/ios-release.md).
-Ohne Apple-Konto prüft der manuelle Job `ios-simulator`, ob die App baut. AltStore PAL (EU): [`docs/altstore-pal.md`](../docs/altstore-pal.md).
+The pipeline builds the iOS app on GitLab's macOS runners, with fastlane for signing and the TestFlight upload.
+Apple account, API key, certificates and publishing: [`docs/ios-release.md`](../docs/ios-release.md).
+Without an Apple account, the manual job `ios-simulator` checks whether the app builds. AltStore PAL (EU): [`docs/altstore-pal.md`](../docs/altstore-pal.md).
 
-## Server-Einstellungen für die App
+## Server settings for the app
 
-Die App verbindet sich standardmäßig mit dem Server aus `app.config.json` (`https://kopfwetter.app`). Auf dem
-Startbildschirm lässt sich unter **Server → Ändern** ein eigener Kopfwetter-Server eintragen (nur `https://`, ohne Pfad).
-Die App prüft vor dem Wechsel, ob dort ein Kopfwetter-Server antwortet; beim Wechsel wird sie abgemeldet und vergisst
-die gespeicherten Schlüssel. Damit die App einen selbst betriebenen Server erreicht, müssen dort die App-Ursprünge in
-`NATIVE_ORIGINS` stehen (Standardwert unten).
+By default the app connects to the server in `app.config.json` (`https://kopfwetter.app`). On the start screen, your own
+Kopfwetter server can be entered under **Server → Change** (`https://` only, without a path). Before switching, the app
+checks whether a Kopfwetter server answers there; when switching, it signs out and forgets the stored keys. For the app
+to reach a self-hosted server, the app origins must be listed there in `NATIVE_ORIGINS` (default below).
 
-In der `.env` des Servers (die Standardwerte passen meistens):
+In the server's `.env` (the defaults usually fit):
 
 ```
-NATIVE_ORIGINS=capacitor://localhost,https://localhost   # iOS bzw. Android
-NATIVE_SESSION_HOURS=168                                 # Anmeldedauer in der App
+NATIVE_ORIGINS=capacitor://localhost,https://localhost   # iOS and Android
+NATIVE_SESSION_HOURS=168                                 # how long you stay signed in in the app
 ```
 
-**Cloudflare Access:** Wenn vor deinem Server eine Access-Policy mit Browser-Login liegt, kommt die App nicht durch.
-Nimm dann `/api/*` von der Policy aus (oder verzichte auf Access). Die App hat ohnehin eine eigene Anmeldung mit 2FA.
+**Cloudflare Access:** if there is an Access policy with a browser login in front of your server, the app can't get through.
+Exclude `/api/*` from the policy (or do without Access). The app has its own sign-in with 2FA anyway.
 
-## Icons und Startbildschirm
+## Icons and splash screen
 
-Die Quellen liegen in `assets/` und sind aus dem Favicon-Design erzeugt. Nach Änderungen:
+The sources are in `assets/` and are derived from the favicon design. After changes:
 
 ```bash
 npm run assets && npx cap sync
 ```
 
-## In die Stores bringen – worauf achten
+## Getting into the stores: what to watch for
 
-- **Datenschutz-URL:** `https://kopfwetter.app/datenschutz` (wird bei Apple und Google verlangt).
-- **Konto löschen in der App:** ist vorhanden (Sicherheit → Konto löschen). Apple verlangt das für Apps mit Registrierung.
-- **Zugang für das Review:** Lege vorab ein freigegebenes Testkonto an und gib in den Review-Notizen Benutzername, Passwort und
-  einen **Wiederherstellungscode** oder das 2FA-Geheimnis an. Sonst kann das Review die App nicht testen. Lösche das Konto danach.
-- **Gesundheit:** In App Store Connect bei *App-Datenschutz* Gesundheitsdaten angeben. Bei Google Play die Erklärung für
-  Gesundheits-Apps und den Abschnitt *Datensicherheit* ausfüllen. In der App stehen Hinweise, dass sie keine Diagnose stellt
-  und keine Behandlung ersetzt, und es gibt Krisennummern. Das gehört bei Mental-Health-Apps dazu.
-- **Altersfreigabe:** Wegen der Themen Depression und Suizidgedanken (PHQ-9, Frage 9) die Fragebögen entsprechend beantworten.
-- Wenn die App nur für dich und wenige Menschen gedacht ist, ist **TestFlight** (iOS) bzw. ein **interner Test-Track** (Android)
-  einfacher als eine öffentliche Veröffentlichung.
+- **Privacy policy URL:** `https://kopfwetter.app/datenschutz` (required by Apple and Google).
+- **Deleting the account in the app:** available (Security → Delete account). Apple requires this for apps with registration.
+- **Access for the review:** create an approved test account beforehand and give the username, password and a
+  **recovery code** or the 2FA secret in the review notes. Otherwise the reviewers can't test the app. Delete the account afterwards.
+- **Health:** declare health data under *App Privacy* in App Store Connect. For Google Play, fill in the declaration for
+  health apps and the *Data safety* section. The app states that it makes no diagnosis and replaces no treatment, and it
+  lists crisis numbers. That is expected of mental health apps.
+- **Age rating:** because of the topics depression and suicidal thoughts (PHQ-9, question 9), answer the questionnaires accordingly.
+- If the app is only meant for you and a few people, **TestFlight** (iOS) or an **internal test track** (Android) is
+  simpler than a public release.
 
-## Was hier nicht getestet werden konnte
+## What could not be tested here
 
-Die native Kompilierung (Xcode, Gradle) konnte nicht hier laufen, weil dafür macOS und das Android-SDK fehlen. Getestet sind:
-die Anbindung über einen fremden Origin mit Bearer-Token und ohne Cookies, die CORS-Regeln, das Speichern über die
-Plattform-Schicht und die Bit-Gleichheit des Krypto-Ersatzes mit WebCrypto, auch im echten App-Ablauf.
+Native compilation (Xcode, Gradle) could not run here because it needs macOS and the Android SDK. Tested are:
+the connection from a foreign origin with a bearer token and without cookies, the CORS rules, saving through the
+platform layer, and that the crypto replacement is bit-identical to WebCrypto, also in the real app flow.
 
-## Mögliche nächste Schritte
+## Possible next steps
 
-- App-Sperre mit Face ID / Fingerabdruck beim Öffnen
-- tägliche Erinnerung per lokaler Benachrichtigung (`@capacitor/local-notifications`), etwa alle 14 Tage für den PHQ-9
+- a daily reminder via local notification (`@capacitor/local-notifications`), e.g. every 14 days for the PHQ-9

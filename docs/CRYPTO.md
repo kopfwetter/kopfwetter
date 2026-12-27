@@ -1,135 +1,133 @@
-# Kryptografie und Bedrohungsmodell
+# Cryptography and threat model
 
-> Die Spezifikation wird auch eigenständig gepflegt, mit Testvektoren und Entwürfen für Teilen und
-> Post-Quanten-Kryptografie: Repository **kopfwetter/crypto** (Apache-2.0).
+> The specification is also maintained on its own, with test vectors and drafts for sharing and post-quantum
+> cryptography: repository **kopfwetter/crypto** (Apache-2.0).
 
-Stand: Protokoll `kopfwetter-app/v2` (in der Datenbank unter `meta.protocol`).
-Die Testvektoren in [`tests/vectors/vectors.json`](../tests/vectors/vectors.json) legen jedes Verfahren auf Bytes fest.
-Erzeugt werden sie unabhängig mit Python (`argon2-cffi`, `cryptography`). Geprüft werden sie mit WebCrypto und mit
-dem noble-Ersatz (`node tests/vectors/check.mjs`), Argon2id dabei jeweils mit hash-wasm wie in der App.
+Status: protocol `kopfwetter-app/v2` (in the database under `meta.protocol`).
+The test vectors in [`tests/vectors/vectors.json`](../tests/vectors/vectors.json) pin down every algorithm to the byte.
+They are generated independently with Python (`argon2-cffi`, `cryptography`). They are verified with WebCrypto and with the
+noble replacement (`node tests/vectors/check.mjs`), with Argon2id coming from hash-wasm in both cases, as in the app.
 
-## Ziel
+## Goal
 
-Der Server soll Tagebuchinhalte, Fragebögen, Medikamente, Krisenplan und Sitzungsnotizen **nie im Klartext** sehen,
-auch nicht der Betreiber, ein Backup oder ein Angreifer mit Zugriff auf die Datenbank. Er soll außerdem möglichst wenig
-darüber erfahren, **wann** und **was** jemand einträgt. Ver- und entschlüsselt wird ausschließlich auf dem Gerät.
+The server should **never see in plain text** any diary content, questionnaires, medication, safety plan or session notes;
+neither should the operator, a backup or an attacker with access to the database. It should also learn as little as possible
+about **when** someone enters **what**. Encryption and decryption happen exclusively on the device.
 
-## Schlüsselhierarchie
+## Key hierarchy
 
 ```
-Passwort ──NFKC──► Argon2id (m = 64 MiB, t = 3, p = 1, 16-Byte-Salt pro Konto) ──► master (32 B)
-master ──HKDF-SHA256 "kopfwetter-app/auth/v1"──► authKey ──► Server speichert nur Argon2id(authKey)
+password ──NFKC──► Argon2id (m = 64 MiB, t = 3, p = 1, 16-byte salt per account) ──► master (32 B)
+master ──HKDF-SHA256 "kopfwetter-app/auth/v1"──► authKey ──► server only stores Argon2id(authKey)
 master ──HKDF-SHA256 "kopfwetter-app/kek/v1" ──► KEK (AES-256-GCM)
 
-DEK (32 Zufallsbytes) ── wrappedKey      = AES-GCM(KEK,         DEK, AAD "kopfwetter-app/dek/v1")  ── auf dem Server
+DEK (32 random bytes) ── wrappedKey      = AES-GCM(KEK,         DEK, AAD "kopfwetter-app/dek/v1")  ── on the server
                       └─ recoveryWrapped = AES-GCM(recoveryKEK, DEK, AAD "kopfwetter-app/dek/v1")  ── optional
-DEK ──► encKey = AES-256-GCM (nicht exportierbar)                 ── verschlüsselt alle Inhalte
-DEK ──HKDF "kopfwetter-app/record-id/v1"──► idKey = HMAC-SHA256   ── bildet die Kennungen der Datensätze
+DEK ──► encKey = AES-256-GCM (not exportable)                     ── encrypts all content
+DEK ──HKDF "kopfwetter-app/record-id/v1"──► idKey = HMAC-SHA256   ── forms the identifiers of the records
 
-Wiederherstellungsschlüssel: 160 Zufallsbits, 32 Zeichen aus ABCDEFGHJKLMNPQRSTUVWXYZ23456789, Vierergruppen
-recovery ──HKDF "kopfwetter-app/recovery-auth/v1"──► recoveryAuth ──► Server speichert nur Argon2id(recoveryAuth)
+Recovery key: 160 random bits, 32 characters from ABCDEFGHJKLMNPQRSTUVWXYZ23456789, groups of four
+recovery ──HKDF "kopfwetter-app/recovery-auth/v1"──► recoveryAuth ──► server only stores Argon2id(recoveryAuth)
 recovery ──HKDF "kopfwetter-app/recovery-kek/v1" ──► recoveryKEK
 ```
 
-HKDF nutzt ein leeres Salt (laut RFC 5869 gleichbedeutend mit 32 Nullbytes). Jede AES-GCM-Verschlüsselung erhält eine
-frische 96-Bit-IV aus `crypto.getRandomValues`, der 128-Bit-Tag hängt am Chiffrat.
+HKDF uses an empty salt (equivalent to 32 zero bytes according to RFC 5869). Every AES-GCM encryption gets a fresh 96-bit IV
+from `crypto.getRandomValues`; the 128-bit tag is appended to the ciphertext.
 
-Die Parameter der Ableitung stehen pro Konto in `users.kdf` und kommen mit dem Salt vom Server. Der Client akzeptiert
-nur Argon2id mit mindestens m = 64 MiB und t = 3 oder, ausschließlich zum Anmelden von v1-Konten, PBKDF2-SHA256 mit
-mindestens 600 000 Runden. Schwächere Vorgaben eines manipulierten Servers lehnt er ab.
+The derivation parameters are stored per account in `users.kdf` and come from the server together with the salt. The client
+only accepts Argon2id with at least m = 64 MiB and t = 3 or, solely for signing in to v1 accounts, PBKDF2-SHA256 with at
+least 600,000 rounds. It rejects weaker parameters from a manipulated server.
 
-## Datensätze
+## Records
 
-Alle Inhalte liegen in einer Tabelle `records(user_id, id, iv, ct)`, ohne Zeitstempel.
+All content is in one table `records(user_id, id, iv, ct)`, without timestamps.
 
 ```
-id        = hex(HMAC-SHA256(idKey, Art + ":" + Schlüssel)[0:16])       z. B. Art "entry", Schlüssel "2026-11-04"
-Klartext  = JSON {"k": Art, "key": Schlüssel, "d": Inhalt}, mit Leerzeichen aufgefüllt
-ct        = AES-GCM(encKey, Klartext, AAD "kopfwetter-app/record/v1:" + id)
+id         = hex(HMAC-SHA256(idKey, kind + ":" + key)[0:16])          e.g. kind "entry", key "2026-11-04"
+plain text = JSON {"k": kind, "key": key, "d": content}, padded with spaces
+ct         = AES-GCM(encKey, plain text, AAD "kopfwetter-app/record/v1:" + id)
 ```
 
-| Art | Schlüssel | Inhalt |
+| Kind | Key | Content |
 | --- | --- | --- |
-| `entry` | Datum `YYYY-MM-DD` | Stimmung, Angst, Antrieb, Aktivitäten, Notiz |
-| `assess` | Kennung des Tests (enthält Datum und Typ) | Antworten, Punktwert, Zeitpunkt |
-| `item` | `med-…`, `dose-<Datum>-…`, `feel-<Datum>-…`, `crisis-<Datum>-…`, `jour-<Datum>-…`, `rem-…`, `sess-…`, `plan-crisis`, `prefs` | Medikament, Einnahme, Gefühl, Krisenmodus, Journal-Eintrag, Erinnerung, Notiz, Krisenplan, Einstellungen (Add-ons, Testfunktionen) |
+| `entry` | date `YYYY-MM-DD` | mood, anxiety, drive, activities, note |
+| `assess` | identifier of the test (contains date and type) | answers, score, time |
+| `item` | `med-…`, `dose-<date>-…`, `feel-<date>-…`, `crisis-<date>-…`, `jour-<date>-…`, `rem-…`, `sess-…`, `plan-crisis`, `prefs` | medication, intake, feeling, crisis mode, journal entry, reminder, note, safety plan, settings (add-ons, test features) |
 
-- **Kennung:** Sie ist deterministisch. Speichern überschreibt deshalb den Eintrag desselben Tages, ohne dass der Server das Datum kennt. Ohne `idKey` lässt sie sich nicht zurückrechnen.
-- **Vertauschen:** Die Kennung steckt in der AAD. Beim Laden prüft der Client außerdem, dass `HMAC(Art:Schlüssel)` aus dem entschlüsselten Inhalt wieder die Kennung ergibt. Ein Datensatz lässt sich so weder auf einen anderen Tag noch in eine andere Art verschieben.
-- **Auffüllen:** Der Klartext wird auf 256 Byte aufgefüllt, darüber auf die nächste Zweierpotenz bis 64 KiB, darüber auf Vielfache von 16 KiB. JSON erlaubt Leerzeichen am Ende.
+- **Identifier:** it is deterministic. Saving therefore overwrites the entry of the same day without the server knowing the date. Without `idKey` it can't be reversed.
+- **Swapping:** the identifier is part of the AAD. When loading, the client also checks that `HMAC(kind:key)` from the decrypted content yields the identifier again. So a record can be moved neither to another day nor to another kind.
+- **Padding:** the plain text is padded to 256 bytes, above that to the next power of two up to 64 KiB, above that to multiples of 16 KiB. JSON allows trailing spaces.
 
-## Abläufe
+## Flows
 
-- **Registrierung:** Der Client erzeugt den DEK und schickt `authKey` sowie `wrappedKey`. Das Salt leitet der Server aus `APP_SECRET` und dem Benutzernamen ab (HMAC). So verrät die Salt-Abfrage nicht, ob ein Konto existiert.
-- **Anmeldung:** `authKey` und ein TOTP-Code (Wiederholungsschutz pro Zeitschritt) oder einer von zehn Einmal-Codes. Der Server gibt `wrappedKey` zurück. Der Client packt den DEK aus und legt `encKey` und `idKey` als nicht exportierbare `CryptoKey` in IndexedDB ab, es sei denn, die Sperre steht auf „beim Schließen“.
-- **Sperre:** Nach der eingestellten Zeit ohne Bedienung (5, 15 oder 60 Minuten, beim Schließen oder nie) löscht der Client beide Schlüssel und lädt die Seite neu. Die Sitzung bleibt gültig. Entsperrt wird mit dem Passwort: Der Client leitet den KEK ab und packt `wrappedKey` aus. Nach fünf falschen Passwörtern meldet er ab.
-- **Passwortwechsel:** neuer `authKey` und neu verpackter DEK, die Inhalte bleiben unverändert. Erlaubt nur mit altem Passwort und zweitem Faktor.
-- **Wiederherstellung:** Wiederherstellungsschlüssel und zweiter Faktor ergeben `recoveryWrapped` und damit den DEK. Danach setzt der Client ein neues Passwort und packt den DEK neu ein. Ohne Passwort und ohne Wiederherstellungsschlüssel sind die Daten verloren. Das ist Absicht, es gibt keine Hintertür.
-- **Export und Import:** Der Client entschlüsselt alles in eine JSON-Datei und verschlüsselt sie beim Import mit dem DEK des Zielkontos neu. Der Server sieht dabei nur Chiffrate, die Datei selbst ist aber Klartext.
+- **Registration:** the client generates the DEK and sends `authKey` and `wrappedKey`. The server derives the salt from `APP_SECRET` and the username (HMAC). That way the salt request doesn't reveal whether an account exists.
+- **Sign-in:** `authKey` and a TOTP code (replay protection per time step) or one of ten one-time codes. The server returns `wrappedKey`. The client unwraps the DEK and stores `encKey` and `idKey` as non-exportable `CryptoKey`s in IndexedDB, unless the lock is set to "on closing".
+- **Lock:** after the configured time without use (5, 15 or 60 minutes, on closing or never), the client deletes both keys and reloads the page. The session stays valid. It is unlocked with the password: the client derives the KEK and unwraps `wrappedKey`. After five wrong passwords it signs out.
+- **Password change:** new `authKey` and re-wrapped DEK, the content stays unchanged. Only allowed with the old password and the second factor.
+- **Recovery:** recovery key and second factor yield `recoveryWrapped` and thus the DEK. The client then sets a new password and wraps the DEK again. Without password and without recovery key the data is lost. That is intentional; there is no back door.
+- **Export and import:** the client decrypts everything into a JSON file and re-encrypts it with the target account's DEK on import. The server only sees ciphertext, but the file itself is plain text.
 
-### Umstellung von Protokoll v1
+### Migration from protocol v1
 
-v1 nutzte PBKDF2-SHA256 mit 600 000 Runden und drei Tabellen. Das Datum bzw. die Kennung (`dose-2026-11-03-…`) stand dort im Klartext und diente als AAD.
+v1 used PBKDF2-SHA256 with 600,000 rounds and three tables. The date or identifier (`dose-2026-11-03-…`) was stored there in plain text and served as AAD.
 
-- **Server:** Beim ersten Start hebt er die Datenbank auf v2. Er setzt `users.kdf` auf PBKDF2 und lässt die alten Tabellen stehen.
-- **Ableitung:** Beim nächsten Login leitet der Client mit PBKDF2 ab und packt den DEK aus. Danach leitet er mit Argon2id neu ab und schickt neuen `authKey` und neuen `wrappedKey` an `/api/account/kdf`. Der Server prüft dabei den alten `authKey`. Der DEK bleibt gleich.
-- **Datensätze:** Der Client liest die alten Datensätze über `/api/legacy`, legt sie als `records` neu an und löscht sie danach. Sobald kein Konto mehr alte Daten hat, löscht der Server die alten Tabellen.
+- **Server:** on first start it upgrades the database to v2. It sets `users.kdf` to PBKDF2 and leaves the old tables in place.
+- **Derivation:** at the next sign-in the client derives with PBKDF2 and unwraps the DEK. It then derives again with Argon2id and sends a new `authKey` and a new `wrappedKey` to `/api/account/kdf`. The server checks the old `authKey`. The DEK stays the same.
+- **Records:** the client reads the old records via `/api/legacy`, creates them anew as `records` and then deletes them. Once no account has old data any more, the server drops the old tables.
 
-### Fehlende WebCrypto-Unterstützung
+### Missing WebCrypto support
 
-`mobile/src/subtle-polyfill.js` bildet die genutzten Teile von `crypto.subtle` (PBKDF2, HKDF, HMAC, AES-GCM) mit
-`@noble/hashes` und `@noble/ciphers` nach. Beide sind extern auditiert. Der Ersatz wird nur aktiv, wenn das WebView
-kein WebCrypto anbietet. Argon2id kommt immer aus hash-wasm (WebAssembly). Dafür erlaubt die CSP `'wasm-unsafe-eval'`,
-das ausschließlich das Übersetzen von WebAssembly zulässt, kein `eval` von JavaScript.
+`mobile/src/subtle-polyfill.js` reproduces the parts of `crypto.subtle` in use (PBKDF2, HKDF, HMAC, AES-GCM) with
+`@noble/hashes` and `@noble/ciphers`. Both have been audited externally. The replacement only becomes active if the WebView
+offers no WebCrypto. Argon2id always comes from hash-wasm (WebAssembly). For this the CSP allows `'wasm-unsafe-eval'`, which
+only permits compiling WebAssembly, not `eval` of JavaScript.
 
-## Was der Server sieht
+## What the server sees
 
-| Sieht der Server | Sieht der Server nicht |
+| The server sees | The server doesn't see |
 | --- | --- |
-| Benutzername, Zeitpunkt von Registrierung, Einwilligung und letzter Anmeldung, IP-Adressen (Rate-Limits, nur im Speicher) | Passwort, `master`, KEK, DEK, `idKey` |
-| Anzahl der Datensätze und ihre Größenklasse | Datum, Art und Änderungszeitpunkt eines Datensatzes |
-| wann gespeichert wird, solange er Anfragen mitschneidet (ein mitlesender Server sieht den Zeitpunkt jedes Speicherns) | Stimmung, Notizen, Aktivitäten, Medikamente, Einnahmezeiten |
-| TOTP-Geheimnis (Fernet, Schlüssel = SHA-256(`kopfwetter-app/totp/v1:` + `APP_SECRET`), wechselbar über `APP_SECRET_PREVIOUS`) | Antworten und Punktwerte von PHQ-9/GAD-7, Krisenplan, Sitzungsnotizen |
+| username, time of registration, consent and last sign-in, IP addresses (rate limits, in memory only) | password, `master`, KEK, DEK, `idKey` |
+| number of records and their size class | date, kind and time of change of a record |
+| when something is saved, as long as it records requests (a server that reads along sees the time of every save) | mood, notes, activities, medication, intake times |
+| TOTP secret (Fernet, key = SHA-256(`kopfwetter-app/totp/v1:` + `APP_SECRET`), replaceable via `APP_SECRET_PREVIOUS`) | answers and scores of PHQ-9/GAD-7, safety plan, session notes |
 
-## Bedrohungsmodell
+## Threat model
 
-**Geschützt gegen:**
-- **Diebstahl der Datenbank oder eines Backups:** Die Inhalte bleiben verschlüsselt. Offline lässt sich nur das Passwort raten, und jeder Versuch kostet eine Argon2id-Berechnung mit 64 MiB Speicher. Das bremst Grafikkarten und Spezialhardware deutlich stärker als PBKDF2.
-- Neugierige Betreiber mit Datenbankzugriff, auch was Datum und Art der Einträge angeht
-- Vertauschen oder Verschieben verschlüsselter Datensätze (AAD mit Kennung, Prüfung der Kennung beim Laden)
-- **Online-Raten von Passwörtern:** Argon2id, Rate-Limits pro IP, Sperre nach fünf Fehlversuchen, zweiter Faktor
-- **Unbeaufsichtigtes, entsperrtes Gerät:** automatische Sperre nach einstellbarer Zeit
-- **CSRF:** eigener Header, Origin-Prüfung, `SameSite=Strict`, `__Host-`-Cookie
-- **Fremdes Skript:** strikte CSP ohne Inline-Code und ohne externe Quellen
+**Protected against:**
+- **Theft of the database or a backup:** the content stays encrypted. Offline, only the password can be guessed, and every attempt costs an Argon2id computation with 64 MiB of memory. That slows down graphics cards and special hardware much more than PBKDF2.
+- Curious operators with database access, also regarding date and kind of the entries
+- Swapping or moving encrypted records (AAD with identifier, check of the identifier when loading)
+- **Online guessing of passwords:** Argon2id, rate limits per IP, lock after five failed attempts, second factor
+- **An unattended, unlocked device:** automatic lock after a configurable time
+- **CSRF:** custom header, origin check, `SameSite=Strict`, `__Host-` cookie
+- **Foreign scripts:** strict CSP without inline code and without external sources
 
-**Nicht geschützt gegen:**
-- **Einen bösartigen oder kompromittierten Server im Web-Betrieb.** Er kann veränderten JavaScript-Code ausliefern, der das Passwort abgreift. Das gilt grundsätzlich für Ende-zu-Ende-Verschlüsselung im Browser. Die Apps bringen ihren Code mit und sind davon weniger betroffen.
-- Ein kompromittiertes Endgerät (Schadsoftware, Tastatur-Mitschnitt)
-- Sehr schwache Passwörter, wenn die Datenbank gestohlen wurde
-- **Verkehrsanalyse:** Ein mitlesender Server oder Netzbetreiber sieht, wann gespeichert wird. Gespeicherte Daten verraten das nicht mehr.
+**Not protected against:**
+- **A malicious or compromised server in web operation.** It can deliver modified JavaScript code that captures the password. This applies to end-to-end encryption in the browser in general. The apps ship their own code and are less affected.
+- A compromised device (malware, keylogger)
+- Very weak passwords if the database has been stolen
+- **Traffic analysis:** a server or network operator that reads along sees when something is saved. Stored data no longer reveals this.
 
-## Bekannte Grenzen und geplante Verbesserungen
+## Known limits and planned improvements
 
-- **Sicherheitsschlüssel:** Entsperren mit Passkey oder Sicherheitsschlüssel (WebAuthn PRF) würde das Raten von Passwörtern ganz ausschließen.
-- **Biometrie in den Apps:** Entsperren per Fingerabdruck oder Gesicht ist noch nicht eingebaut. Dort gilt dieselbe Sperre wie im Browser.
-- **Audit:** Bisher gibt es kein externes Audit. Befunde bitte nach [SECURITY.md](../SECURITY.md) melden.
+- **Security keys:** unlocking with a passkey or security key (WebAuthn PRF) would rule out password guessing entirely.
+- **Audit:** there has been no external audit so far. Please report findings as described in [SECURITY.md](../SECURITY.md).
 
-## Entsperren mit Biometrie (nur Android- und iOS-App, optional)
+## Unlocking with biometrics (Android and iOS apps only, optional)
 
-Auf Wunsch legt die App den Datenschlüssel (DEK) zusätzlich auf dem Gerät ab, damit der Sperrbildschirm sich mit
-Fingerabdruck oder Face ID öffnen lässt. Der Server ist nicht beteiligt und erfährt davon nichts.
+On request the app additionally stores the data key (DEK) on the device, so that the lock screen can be opened with a
+fingerprint or Face ID. The server is not involved and doesn't learn about it.
 
-- **Android:** Ein AES-256-GCM-Schlüssel im Android Keystore (`kopfwetter-unlock-v1`) verschlüsselt den DEK. Der
-  Schlüssel ist nur nach starker Biometrie (Klasse 3, `BiometricPrompt` mit `CryptoObject`) und für jede Nutzung einzeln
-  verwendbar und wird ungültig, sobald neue Biometrie angelernt wird (`setInvalidatedByBiometricEnrollment`). Gespeichert
-  wird nur der Geheimtext in den App-Einstellungen; `allowBackup` ist aus.
-- **iOS:** Keychain-Eintrag mit `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` und `biometryCurrentSet` – nicht im
-  Backup, nicht in iCloud, nach Änderung von Face ID / Touch ID unbrauchbar.
-- **Einrichten** verlangt das Passwort: Die App leitet den KEK ab, packt den DEK aus und übergibt ihn dem Plugin.
-- **Prüfung:** Die App speichert die ersten 128 Bit von SHA-256(DEK) und vergleicht sie nach dem Auslesen, damit ein
-  veralteter Eintrag nie als Schlüssel benutzt wird.
-- **Löschen:** beim Abmelden, beim Löschen des Kontos, beim Wechsel des Servers und wenn der Eintrag ungültig wird.
+- **Android:** an AES-256-GCM key in the Android Keystore (`kopfwetter-unlock-v1`) encrypts the DEK. The key can only be used
+  after strong biometrics (class 3, `BiometricPrompt` with `CryptoObject`), individually for each use, and becomes invalid as
+  soon as new biometrics are enrolled (`setInvalidatedByBiometricEnrollment`). Only the ciphertext is stored in the app
+  settings; `allowBackup` is off.
+- **iOS:** Keychain entry with `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` and `biometryCurrentSet`: not in the backup,
+  not in iCloud, unusable after a change of Face ID / Touch ID.
+- **Setting it up** requires the password: the app derives the KEK, unwraps the DEK and hands it to the plugin.
+- **Check:** the app stores the first 128 bits of SHA-256(DEK) and compares them after reading, so that an outdated entry is
+  never used as a key.
+- **Deletion:** when signing out, deleting the account, changing the server and when the entry becomes invalid.
 
-Sicherheitsabwägung: Wer das entsperrte Gerät und den Finger bzw. das Gesicht der Person hat, kommt an das Tagebuch –
-genau wie mit dem Passwort. Wer das Risiko scheut, schaltet die Funktion nicht ein; sie ist standardmäßig aus.
-
+Security trade-off: whoever has the unlocked device and the person's finger or face can get into the diary, just as with the
+password. If you don't want that risk, don't switch the feature on; it is off by default.

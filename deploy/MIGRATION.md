@@ -1,80 +1,82 @@
-# Umzug von Kopfwetter (App und Blog) auf einen anderen Server
+# Moving Kopfwetter (app and blog) to another server
 
-Weil der Cloudflare Tunnel der einzige Zugang von außen ist, ist der Umzug einfach: Du startest beides auf dem neuen
-Server, kopierst die Datenbank und stellst im Tunnel die Ziele um. Am DNS ändert sich nichts. Der alte Server bleibt
-unangetastet, bis alles läuft. Die Auszeit für die App beträgt etwa eine Minute.
+The Cloudflare Tunnel is the only way in from outside, which makes the move simple: you start both on the new server,
+copy the database and change the targets in the tunnel. Nothing changes in DNS. The old server stays untouched until
+everything works. The app is down for about a minute.
 
-## Was umzieht
+## What moves
 
-| | Wo | Hinweis |
+| | Where | Note |
 |---|---|---|
-| **App-Datenbank** | `kopfwetter-app/data/kopfwetter-app.db` | Konten, Einträge, Tests, Tabletten. Inhalte sind Ende-zu-Ende verschlüsselt. |
-| **`.env` der App** | `kopfwetter-app/.env` | **`APP_SECRET` mitnehmen.** Wechseln nur über `APP_SECRET_PREVIOUS` (README, „APP_SECRET erneuern“), sonst funktioniert keine Authenticator-App mehr. |
-| App-Code | `kopfwetter-app/` | wird auf dem neuen Server neu gebaut |
-| Blog | `kopfwetter-blog/` | hat keine Daten und wird neu gebaut (oder aus der GitLab-Registry gezogen) |
+| **App database** | `kopfwetter-app/data/kopfwetter-app.db` | Accounts, entries, tests, medication. Contents are end-to-end encrypted. |
+| **The app's `.env`** | `kopfwetter-app/.env` | **Take `APP_SECRET` with you.** Only change it via `APP_SECRET_PREVIOUS` (README, "Renewing APP_SECRET"), otherwise no authenticator app will work any more. |
+| App code | `kopfwetter-app/` | rebuilt on the new server |
+| Blog | `kopfwetter-blog/` | has no data and is rebuilt (or pulled from the GitLab registry) |
 
-Sitzungen bleiben gültig, weil sie in der Datenbank stehen. Angemeldete Geräte und die Handy-Apps merken vom Umzug nichts.
+Sessions stay valid because they are stored in the database. Signed-in devices and the phone apps don't notice the move.
 
-## 0. Vorbereiten
+## 0. Preparation
 
-- Auf dem neuen Server: Docker mit Compose-Plugin, `curl`, freie Ports `127.0.0.1:8085` (App) und `127.0.0.1:8086` (Blog).
-- Auf deinem Rechner: SSH-Zugang zu beiden Servern ohne Passwortabfrage, zum Beispiel als Host-Aliase in `~/.ssh/config`.
-- Ein Backup des alten Servers, unabhängig von diesem Umzug.
+- On the new server: Docker with the Compose plugin, `curl`, free ports `127.0.0.1:8085` (app) and `127.0.0.1:8086` (blog).
+- On your computer: SSH access to both servers without a password prompt, for example as host aliases in `~/.ssh/config`.
+- A backup of the old server, independent of this move.
 
-## 1. Prüfen
+The commands below use `alt` for the old server and `neu` for the new one.
+
+## 1. Check
 
 ```bash
 cd kopfwetter-app
 OLD=alt NEW=neu ./deploy/migrate.sh check
 ```
 
-Das Skript prüft SSH, Docker, `.env` und `APP_SECRET` und zeigt die Konten an. Liegen die Verzeichnisse woanders als unter
-`~/kopfwetter-app` und `~/kopfwetter-blog`, setzt du `APP_DIR=…` bzw. `BLOG_DIR=…`.
+The script checks SSH, Docker, `.env` and `APP_SECRET` and lists the accounts. If the directories are not at
+`~/kopfwetter-app` and `~/kopfwetter-blog`, set `APP_DIR=…` and `BLOG_DIR=…`.
 
-## 2. Probelauf (ohne Auszeit)
+## 2. Trial run (no downtime)
 
 ```bash
 OLD=alt NEW=neu ./deploy/migrate.sh copy
 ```
 
-Das Skript kopiert Code, `.env` und eine konsistente Momentaufnahme der Datenbank und startet beides auf dem neuen Server.
-Der alte Server läuft weiter, die Nutzer merken nichts.
+The script copies the code, `.env` and a consistent snapshot of the database and starts both on the new server.
+The old server keeps running and users notice nothing.
 
-Auf dem neuen Server testen, ohne den Tunnel umzustellen:
+Test on the new server without switching the tunnel:
 
 ```bash
 ssh -L 8085:127.0.0.1:8085 -L 8086:127.0.0.1:8086 neu
-# im Browser: http://localhost:8085 und http://localhost:8086
+# in the browser: http://localhost:8085 and http://localhost:8086
 ```
 
-Achtung: Ohne HTTPS setzt die App das Anmelde-Cookie nicht (`COOKIE_SECURE=1`). Die Startseite lädt, die Anmeldung klappt
-so nicht. Für einen Anmeldetest kannst du vorübergehend einen eigenen Test-Hostnamen im Tunnel auf den neuen Server
-zeigen lassen, zum Beispiel `test.kopfwetter.app`.
+Note: without HTTPS the app doesn't set the login cookie (`COOKIE_SECURE=1`). The start page loads, but you can't sign
+in this way. To test signing in, you can temporarily point a separate test hostname in the tunnel at the new server,
+for example `test.kopfwetter.app`.
 
-## 3. Echter Umzug
+## 3. The actual move
 
 ```bash
 OLD=alt NEW=neu ./deploy/migrate.sh cutover
 ```
 
-Das Skript stoppt die App auf dem alten Server, damit keine Einträge mehr verloren gehen können, sichert die Datenbank,
-überträgt sie und startet den neuen Server. Die vorherige Datenbank auf dem neuen Server (vom Probelauf) wird
-als `kopfwetter-app.db.vor-umzug-<zeit>` gesichert.
+The script stops the app on the old server so that no more entries can get lost, backs up the database, transfers it
+and starts the new server. The previous database on the new server (from the trial run) is kept as
+`kopfwetter-app.db.vor-umzug-<time>`.
 
-## 4. Tunnel umstellen
+## 4. Switch the tunnel
 
-**Variante A: derselbe Tunnel, neuer Connector (am einfachsten).** Auf dem neuen Server cloudflared mit dem Token des
-bestehenden Tunnels installieren (Cloudflare Zero Trust → Networks → Tunnels → dein Tunnel → *Install connector*).
-Ziele sind weiterhin `http://localhost:8085` und `http://localhost:8086`. Danach cloudflared auf dem alten Server stoppen,
-damit keine Anfragen mehr dorthin gehen:
+**Option A: same tunnel, new connector (easiest).** On the new server, install cloudflared with the token of the
+existing tunnel (Cloudflare Zero Trust → Networks → Tunnels → your tunnel → *Install connector*).
+The targets are still `http://localhost:8085` and `http://localhost:8086`. Then stop cloudflared on the old server so
+that no more requests go there:
 
 ```bash
 ssh alt 'sudo systemctl stop cloudflared'
 ```
 
-Läuft über diesen Tunnel auf dem alten Server noch mehr als Kopfwetter, nimm Variante B.
+If this tunnel serves more than Kopfwetter on the old server, use option B.
 
-**Variante B: eigener Tunnel auf dem neuen Server.** Dort in dessen Konfiguration eintragen:
+**Option B: a separate tunnel on the new server.** Add to its configuration:
 
 ```yaml
 ingress:
@@ -85,44 +87,43 @@ ingress:
   - service: http_status:404
 ```
 
-DNS auf den neuen Tunnel zeigen lassen und die beiden Einträge aus der Konfiguration des alten Tunnels entfernen:
+Point DNS at the new tunnel and remove the two entries from the old tunnel's configuration:
 
 ```bash
-cloudflared tunnel route dns --overwrite-dns <neuer-tunnel> kopfwetter.app
-cloudflared tunnel route dns --overwrite-dns <neuer-tunnel> blog.kopfwetter.app
+cloudflared tunnel route dns --overwrite-dns <new-tunnel> kopfwetter.app
+cloudflared tunnel route dns --overwrite-dns <new-tunnel> blog.kopfwetter.app
 ```
 
-## 5. Nachher prüfen
+## 5. Check afterwards
 
-- `https://kopfwetter.app`: anmelden, ein Eintrag ist sichtbar, oben steht „Ende-zu-Ende verschlüsselt“.
-- Einen Test-Eintrag speichern und auf einem zweiten Gerät neu laden.
-- `https://blog.kopfwetter.app` lädt.
-- Die Handy-App öffnen: Sie ist weiter angemeldet.
-- **Backups** auf dem neuen Server einrichten (age + rclone), denn das alte Backup-Ziel sichert jetzt nichts Neues mehr:
+- `https://kopfwetter.app`: sign in, an entry is visible, and "End-to-end encrypted" is shown at the top.
+- Save a test entry and reload on a second device.
+- `https://blog.kopfwetter.app` loads.
+- Open the phone app: it is still signed in.
+- Set up **backups** on the new server (age + rclone), because the old backup job no longer saves anything new:
   ```bash
   docker compose exec -T kopfwetter-app python -c "import sqlite3;s=sqlite3.connect('/data/kopfwetter-app.db');d=sqlite3.connect('/data/backup.db');s.backup(d)"
-  age -r <dein-age-key> -o kopfwetter-app-$(date +%F).db.age data/backup.db && rm data/backup.db
+  age -r <your-age-key> -o kopfwetter-app-$(date +%F).db.age data/backup.db && rm data/backup.db
   rclone copy kopfwetter-app-$(date +%F).db.age pcloud:backups/kopfwetter/
   ```
-- Hast du den Hoster gewechselt: `HOSTER=` in der `.env` anpassen (erscheint in der Datenschutzerklärung) und einen
-  Auftragsverarbeitungsvertrag mit dem neuen Hoster abschließen.
+- If you changed hosting provider: adjust `HOSTER=` in `.env` (it appears in the privacy policy) and conclude a data
+  processing agreement with the new provider.
 
-## Zurück, falls etwas schiefgeht
+## Going back if something goes wrong
 
-Der alte Server ist unverändert. App wieder starten und den Tunnel zurückstellen:
+The old server is unchanged. Start the app again and switch the tunnel back:
 
 ```bash
 ssh alt 'cd ~/kopfwetter-app && docker compose start kopfwetter-app && sudo systemctl start cloudflared'
 ```
 
-Einträge, die in der Zwischenzeit auf dem neuen Server gespeichert wurden, fehlen dann auf dem alten. Also möglichst
-schnell entscheiden.
+Entries saved on the new server in the meantime are then missing on the old one, so decide quickly.
 
-## Alten Server aufräumen (nach ein paar Tagen)
+## Cleaning up the old server (after a few days)
 
 ```bash
 ssh alt 'cd ~/kopfwetter-app && docker compose down && cd ~/kopfwetter-blog && docker compose down'
 ```
 
-Die alte Datenbank enthält nur verschlüsselte Inhalte. Lösche sie trotzdem (`shred -u data/*.db*`) und auch
-ältere Klartext-Backups aus Version 1, falls es solche noch gibt.
+The old database only contains encrypted content. Delete it anyway (`shred -u data/*.db*`), and also older plain-text
+backups from version 1 if there still are any.

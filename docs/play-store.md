@@ -1,180 +1,174 @@
-# Kopfwetter bei Google Play veröffentlichen
+# Publishing Kopfwetter on Google Play
 
-Die Pipeline baut die signierte AAB bereits bei jedem Tag (`android-release`, siehe [android-release.md](android-release.md)).
-Diese Anleitung beschreibt den Weg in den Play Store: Konto, App-Eintrag, Pflichtangaben, Testphase und – sobald ein
-Dienstkonto eingerichtet ist – den automatischen Upload aus der Pipeline.
+The pipeline already builds the signed AAB for every tag (`android-release`, see [android-release.md](android-release.md)).
+This guide describes the way into the Play Store: account, app entry, mandatory declarations, test phase and, once a
+service account is set up, the automatic upload from the pipeline. Menu names in the Play Console may differ slightly.
 
-**Zeitplan für ein neues privates Konto:** etwa drei bis vier Wochen. Konto und Identitätsprüfung (einige Tage),
-geschlossener Test mit mindestens 12 Personen über 14 Tage am Stück, Antrag auf Produktionszugang (einige Tage),
-Prüfung der ersten Version (meist wenige Tage).
+**Schedule for a new personal account:** about three to four weeks. Account and identity verification (a few days), closed
+test with at least 12 people over 14 consecutive days, application for production access (a few days), review of the first
+version (usually a few days).
 
 ---
 
-## 1. Entwicklerkonto
+## 1. Developer account
 
-1. [play.google.com/console/signup](https://play.google.com/console/signup) mit einem Google-Konto öffnen, das du dauerhaft
-   behältst (am besten eines nur für Kopfwetter bzw. dein Studio).
-2. Kontotyp wählen:
-   - **Privat:** schnell, aber für neue private Konten gilt die Testpflicht (Schritt 5). Name und Land werden öffentlich
-     im Store angezeigt.
-   - **Organisation:** braucht eine D-U-N-S-Nummer (kostenlos, kann einige Wochen dauern) und eine Firma, z. B. ein
-     angemeldetes Einzelunternehmen. Für Organisationskonten entfällt die Testpflicht, und im Store steht der
-     Firmenname. Ein privates Konto lässt sich später nicht umwandeln.
-3. Einmalige Gebühr bezahlen (25 USD) und die Identitätsprüfung abschließen (Ausweis, Adresse, Telefonnummer).
+1. Open [play.google.com/console/signup](https://play.google.com/console/signup) with a Google account you will keep
+   permanently (ideally one just for Kopfwetter or your studio).
+2. Choose the account type:
+   - **Personal:** quick, but new personal accounts are subject to the testing requirement (step 5). Name and country are
+     shown publicly in the store.
+   - **Organisation:** needs a D-U-N-S number (free, can take a few weeks) and a business, e.g. a registered sole
+     proprietorship. Organisation accounts have no testing requirement, and the store shows the business name. A personal
+     account can't be converted later.
+3. Pay the one-off fee (25 USD) and complete identity verification (ID, address, phone number).
 
-## 2. App anlegen
+## 2. Create the app
 
-*Alle Apps → App erstellen*:
+*All apps → Create app*:
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| App-Name | `Kopfwetter` (max. 30 Zeichen; „Kopfwetter – Stimmungstagebuch“ geht auch) |
-| Standardsprache | Deutsch – de-DE |
-| App oder Spiel | App |
-| Kostenlos oder kostenpflichtig | Kostenlos (lässt sich später nicht mehr auf kostenpflichtig ändern) |
-| Erklärungen | Programmrichtlinien und US-Exportgesetze bestätigen |
+| App name | `Kopfwetter` (max. 30 characters; "Kopfwetter – Stimmungstagebuch" works too) |
+| Default language | German – de-DE |
+| App or game | App |
+| Free or paid | Free (can't be changed to paid later) |
+| Declarations | Confirm the programme policies and US export laws |
 
-Der Paketname `app.kopfwetter` wird mit der ersten hochgeladenen AAB festgelegt und ist danach unveränderlich.
+The package name `app.kopfwetter` is fixed with the first uploaded AAB and can't be changed afterwards.
 
-**Play App Signing** bleibt eingeschaltet (Standard). Dein Schlüssel aus der Pipeline ist dann der *Upload-Schlüssel*,
-Google signiert die Installationen mit einem eigenen App-Signaturschlüssel. Folge: Wer Kopfwetter aus Google Play
-installiert, kann nicht auf die APK von GitLab oder F-Droid wechseln, ohne neu zu installieren – und umgekehrt.
+**Play App Signing** stays on (default). Your key from the pipeline is then the *upload key*, and Google signs the
+installations with an app signing key of its own. As a result, anyone who installs Kopfwetter from Google Play can't switch
+to the APK from GitLab or F-Droid without reinstalling, and vice versa.
 
-## 3. Store-Eintrag
+## 3. Store listing
 
-*Wachstum → Store-Präsenz → Haupteintrag im Play Store*. Alle Inhalte liegen schon im Repository:
+*Grow → Store presence → Main store listing*. All content is already in the repository:
 
-| Feld | Datei (je `de-DE` und `en-US`) |
+| Field | File (in `de-DE` and `en-US`) |
 |---|---|
-| Kurzbeschreibung (80 Zeichen) | `fastlane/metadata/android/<sprache>/short_description.txt` |
-| Vollständige Beschreibung | `…/full_description.txt` |
-| App-Symbol 512 × 512 | `…/images/icon.png` |
-| Vorstellungsgrafik 1024 × 500 | `…/images/featureGraphic.png` |
-| Smartphone-Screenshots | `…/images/phoneScreenshots/1.png` … `6.png` |
+| Short description (80 characters) | `fastlane/metadata/android/<language>/short_description.txt` |
+| Full description | `…/full_description.txt` |
+| App icon 512 × 512 | `…/images/icon.png` |
+| Feature graphic 1024 × 500 | `…/images/featureGraphic.png` |
+| Phone screenshots | `…/images/phoneScreenshots/1.png` … `6.png` |
 
-Englisch fügst du unter *Übersetzungen verwalten → Eigene Übersetzungen hinzufügen → Englisch (USA)* hinzu.
-Später kann der Pipeline-Job `android-play-listing` das alles automatisch hochladen (Schritt 7).
+Add English under *Manage translations → Add your own translations → English (United States)*.
+Later the pipeline job `android-play-listing` can upload all of this automatically (step 7).
 
-*Store-Einstellungen*: Kategorie **Gesundheit & Fitness** (oder *Medizin* – nur wenn du das willst; Kopfwetter ist kein
-Medizinprodukt), Kontakt-E-Mail, Website `https://kopfwetter.app`.
+*Store settings*: category **Health & Fitness** (or *Medical*, only if you want that; Kopfwetter is not a medical device),
+contact email, website `https://kopfwetter.app`.
 
-## 4. App-Inhalte (Pflichtangaben)
+## 4. App content (mandatory declarations)
 
-*Richtlinien → App-Inhalte*. Alle Punkte müssen grün sein, bevor eine Version in einen Test oder in Produktion geht.
+*Policy → App content*. All items must be green before a version goes into a test or into production.
 
-| Punkt | Was eintragen |
+| Item | What to enter |
 |---|---|
-| Datenschutzerklärung | `https://kopfwetter.app/datenschutz` |
-| App-Zugriff | „Alle oder einige Funktionen sind eingeschränkt“ → Zugang für die Prüfer, siehe unten |
-| Werbung | Keine Werbung |
-| Einstufung der Inhalte | IARC-Fragebogen; Kategorie „Alle anderen App-Typen“, alle Fragen zu Gewalt, Sexualität, Glücksspiel usw. mit Nein. Kein Austausch zwischen Nutzern. |
-| Zielgruppe | **18 Jahre und älter** (vermeidet die zusätzlichen Familien-Richtlinien; eine Entscheidung, die du bewusst triffst) |
-| Datensicherheit | siehe unten |
-| Gesundheits-Apps | Pflicht für alle Apps. Ankreuzen: *Gesundheit und Fitness → Stressbewältigung, Entspannung, geistige Leistungsfähigkeit* und *Medizin → Psychische Gesundheit und Verhaltensgesundheit*; kein Medizinprodukt. |
-| Behörden-App, Finanzfunktionen, Nachrichten-App | Nein |
+| Privacy policy | `https://kopfwetter.app/datenschutz` |
+| App access | "All or some functionality is restricted" → access for the reviewers, see below |
+| Ads | No ads |
+| Content rating | IARC questionnaire; category "All other app types", answer No to all questions about violence, sexuality, gambling etc. No interaction between users. |
+| Target audience | **18 and over** (avoids the additional Families policies; a decision you make deliberately) |
+| Data safety | see below |
+| Health apps | Mandatory for all apps. Tick: *Health and fitness → Stress management, relaxation, mental acuity* and *Medical → Mental and behavioural health*; not a medical device. |
+| Government app, financial features, news app | No |
 
-### Zugang für die Prüfer
+### Access for the reviewers
 
-Kopfwetter verlangt Anmeldung mit Passwort und Zwei-Faktor-Code. Lege auf kopfwetter.app ein **eigenes Prüfkonto** an
-(z. B. `play-review`), trage einige Beispieltage ein und gib bei *App-Zugriff* an:
+Kopfwetter requires sign-in with a password and a two-factor code. Create a **dedicated review account** on kopfwetter.app
+(e.g. `play-review`), enter a few sample days and state under *App access*:
 
-- Benutzername und Passwort
-- den **TOTP-Schlüssel** (Base32-Text aus der 2FA-Einrichtung) mit dem Hinweis, dass jede Authenticator-App daraus den
-  sechsstelligen Code erzeugt
-- Hinweis: „Beim ersten Start unter *Server* nichts ändern (Standard kopfwetter.app).“
+- username and password
+- the **TOTP key** (Base32 text from the 2FA setup), noting that any authenticator app generates the six-digit code from it
+- note: "On first start, change nothing under *Server* (default kopfwetter.app)."
 
-Das Prüfkonto enthält nur Beispieldaten. Nach der Freigabe kannst du das Passwort ändern – dann aber auch die
-Angabe in der Play Console aktualisieren, sonst scheitert die Prüfung des nächsten Updates.
+The review account only contains sample data. After approval you can change the password, but then also update the details in
+the Play Console, otherwise the review of the next update fails.
 
-### Datensicherheit
+### Data safety
 
-Einträge werden auf dem Gerät verschlüsselt und sind für den Server unlesbar. Nach Googles Regeln müssen
-Ende-zu-Ende-verschlüsselte Daten, die nur Absender und Empfänger lesen können, nicht angegeben werden. Bei Kopfwetter
-sind Absender und Empfänger dieselbe Person.
+Entries are encrypted on the device and unreadable for the server. Under Google's rules, end-to-end encrypted data that only
+sender and recipient can read doesn't have to be declared. With Kopfwetter, sender and recipient are the same person.
 
-| Frage | Antwort |
+| Question | Answer |
 |---|---|
-| Erhebt oder teilt die App Nutzerdaten? | **Ja** (der Benutzername ist nicht Ende-zu-Ende-verschlüsselt) |
-| Daten bei der Übertragung verschlüsselt? | Ja |
-| Kontoerstellung | Benutzername und Passwort (plus Zwei-Faktor) |
-| Löschung beantragen | Ja: in der App (*Mehr → Sicherheit → Konto löschen*) und im Web unter `https://web.kopfwetter.app` |
-| Datentyp | *Persönliche Daten → Nutzer-IDs* (Benutzername): erhoben, nicht geteilt, erforderlich, Zweck *Kontoverwaltung* und *Betrugsprävention, Sicherheit* |
-| Gesundheitsdaten, Notizen, Fragebögen | **nicht angeben** – Ende-zu-Ende-verschlüsselt |
-| Analyse, Absturzberichte, Werbe-ID, Standort | nicht vorhanden |
+| Does the app collect or share user data? | **Yes** (the username is not end-to-end encrypted) |
+| Data encrypted in transit? | Yes |
+| Account creation | Username and password (plus two-factor) |
+| Request deletion | Yes: in the app (*More → Security → Delete account*) and on the web at `https://web.kopfwetter.app` |
+| Data type | *Personal info → User IDs* (username): collected, not shared, required, purpose *Account management* and *Fraud prevention, security* |
+| Health data, notes, questionnaires | **don't declare**, end-to-end encrypted |
+| Analytics, crash reports, advertising ID, location | not present |
 
-Die IP-Adresse nutzt der Server nur flüchtig im Arbeitsspeicher für die Begrenzung von Anmeldeversuchen; nach Googles
-Regeln ist solche kurzzeitige Verarbeitung nicht anzugeben. Prüfe die Angaben trotzdem gegen deine Datenschutzerklärung
-und deine Server-Konfiguration (z. B. ob ein vorgeschalteter Proxy IP-Adressen protokolliert). Für die Richtigkeit
-bist du verantwortlich.
+The server uses the IP address only briefly in memory to limit sign-in attempts; under Google's rules, such ephemeral
+processing doesn't have to be declared. Still check the details against your privacy policy and your server configuration
+(e.g. whether an upstream proxy logs IP addresses). You are responsible for their accuracy.
 
-## 5. Geschlossener Test (12 Personen, 14 Tage)
+## 5. Closed test (12 people, 14 days)
 
-Für neue private Konten Pflicht vor dem Produktionszugang:
+Mandatory for new personal accounts before production access:
 
-1. *Testen → Geschlossene Tests → Track erstellen* (oder den vorhandenen „Alpha“-Track nutzen), Länder auswählen
-   (z. B. Deutschland, Österreich, Schweiz).
-2. *Tester*: E-Mail-Liste mit **mindestens 15** Google-Konten anlegen – ein Puffer, falls jemand abspringt. Familie,
-   Freundeskreis, Mitstreiter aus deinen anderen Projekten.
-3. Neues Release im Track: AAB hochladen (die erste von Hand, siehe Schritt 6) und Änderungsnotiz eintragen.
-4. Den **Einladungslink** an die Tester schicken. Jede Person muss den Link öffnen, „Tester werden“ bestätigen und die
-   App über Google Play installieren.
-5. 14 Tage laufen lassen. Die Tester sollen die App wirklich nutzen und dabeibleiben – wer zwischendurch austritt,
-   zählt nicht mehr. Feedback ernst nehmen und ggf. Updates nachschieben (neuer Tag → neue AAB im selben Track).
-6. Danach im Dashboard *Produktionszugang beantragen* und die Fragen zum Test (wie gefunden, welches Feedback, was
-   geändert) beantworten.
+1. *Testing → Closed testing → Create track* (or use the existing "Alpha" track), choose countries (e.g. Germany, Austria,
+   Switzerland).
+2. *Testers*: create an email list with **at least 15** Google accounts, as a buffer in case someone drops out. Family,
+   friends, people from your other projects.
+3. New release in the track: upload the AAB (the first one by hand, see step 6) and enter the change note.
+4. Send the testers the **invitation link**. Each person has to open the link, confirm "Become a tester" and install the app
+   through Google Play.
+5. Let it run for 14 days. The testers should really use the app and stay in; anyone who leaves in between no longer counts.
+   Take feedback seriously and ship updates if needed (new tag → new AAB in the same track).
+6. Then *Apply for production access* in the dashboard and answer the questions about the test (how you found testers, what
+   feedback, what changed).
 
-## 6. Erste AAB hochladen und veröffentlichen
+## 6. Upload the first AAB and publish
 
-1. Release-Seite der gewünschten Version öffnen (*Deploy → Releases*) und `kopfwetter-X.Y.Z.aab` herunterladen.
-2. In der Play Console im Track (intern, geschlossen oder später Produktion) *Neuen Release erstellen* → AAB hochladen,
-   Versionsname wird übernommen, Änderungsnotizen aus `fastlane/metadata/android/*/changelogs/<versionCode>.txt`.
-3. *Prüfen und Release einführen*. Für Produktion: Länder unter *Produktion → Länder/Regionen* auswählen.
+1. Open the release page of the version you want (*Deploy → Releases*) and download `kopfwetter-X.Y.Z.aab`.
+2. In the Play Console, in the track (internal, closed or later production), *Create new release* → upload the AAB. The
+   version name is taken over; change notes from `fastlane/metadata/android/*/changelogs/<versionCode>.txt`.
+3. *Review and roll out the release*. For production: choose countries under *Production → Countries/regions*.
 
-Die erste AAB muss von Hand hochgeladen werden; danach übernimmt das die Pipeline.
+The first AAB must be uploaded by hand; after that the pipeline takes over.
 
-## 7. Automatischer Upload aus der Pipeline
+## 7. Automatic upload from the pipeline
 
-### Dienstkonto einrichten (einmalig)
+### Set up a service account (once)
 
-1. [console.cloud.google.com](https://console.cloud.google.com) → neues Projekt `kopfwetter-play`.
-2. *APIs & Dienste → Bibliothek* → **Google Play Android Developer API** aktivieren.
-3. *IAM & Verwaltung → Dienstkonten → Dienstkonto erstellen*, Name `gitlab-ci`, keine Projektrollen.
-4. Im Dienstkonto *Schlüssel → Schlüssel hinzufügen → JSON* – die Datei wird heruntergeladen. Sofort in den
-   Passwortmanager; sie ist ein Zugang zu deinem Play-Konto.
-5. Play Console → *Nutzer und Berechtigungen → Neue Nutzer einladen* → E-Mail-Adresse des Dienstkontos
-   (`gitlab-ci@kopfwetter-play.iam.gserviceaccount.com`), App Kopfwetter, Berechtigungen *Releases in Test-Tracks
-   veröffentlichen*, *Releases verwalten* und *Store-Eintrag bearbeiten*. Bis die Berechtigung greift, kann es einige
-   Stunden dauern.
-6. GitLab → *Settings → CI/CD → Variables*: `PLAY_JSON_KEY`, Typ **File**, Inhalt der JSON-Datei, **Protected**.
+1. [console.cloud.google.com](https://console.cloud.google.com) → new project `kopfwetter-play`.
+2. *APIs & Services → Library* → enable the **Google Play Android Developer API**.
+3. *IAM & Admin → Service accounts → Create service account*, name `gitlab-ci`, no project roles.
+4. In the service account, *Keys → Add key → JSON*. The file is downloaded. Put it in the password manager right away; it
+   gives access to your Play account.
+5. Play Console → *Users and permissions → Invite new users* → email address of the service account
+   (`gitlab-ci@kopfwetter-play.iam.gserviceaccount.com`), app Kopfwetter, permissions *Release apps to testing tracks*,
+   *Manage releases* and *Edit store listing*. It can take a few hours for the permission to take effect.
+6. GitLab → *Settings → CI/CD → Variables*: `PLAY_JSON_KEY`, type **File**, content of the JSON file, **Protected**.
 
-### Was die Pipeline dann macht
+### What the pipeline does then
 
-| Job | Wann | Was |
+| Job | When | What |
 |---|---|---|
-| `android-play` | automatisch bei Tag `vX.Y.Z` | lädt die AAB und die Änderungsnotizen in den Track `PLAY_TRACK` |
-| `android-play-listing` | von Hand | lädt Texte, Icon, Vorstellungsgrafik und Screenshots aus `fastlane/metadata/android` hoch |
+| `android-play` | automatically for a tag `vX.Y.Z` | uploads the AAB and the change notes to the track `PLAY_TRACK` |
+| `android-play-listing` | by hand | uploads texts, icon, feature graphic and screenshots from `fastlane/metadata/android` |
 
-Zwei Variablen steuern den Upload; sie stehen in `.gitlab-ci.yml` und lassen sich unter *Settings → CI/CD → Variables*
-überschreiben:
+Two variables control the upload; they are in `.gitlab-ci.yml` and can be overridden under *Settings → CI/CD → Variables*:
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `PLAY_TRACK` | `internal` | `internal` (interner Test), `alpha` (geschlossener Test), `beta` (offener Test), `production` |
-| `PLAY_RELEASE_STATUS` | `draft` | Solange die App noch nie veröffentlicht war, akzeptiert Google nur Entwürfe. Danach `completed`, dann geht das Release direkt raus. |
+| `PLAY_TRACK` | `internal` | `internal` (internal test), `alpha` (closed test), `beta` (open test), `production` |
+| `PLAY_RELEASE_STATUS` | `draft` | As long as the app has never been published, Google only accepts drafts. After that `completed`, and the release goes straight out. |
 
-Empfohlener Ablauf: Während des geschlossenen Tests `PLAY_TRACK=alpha`, `PLAY_RELEASE_STATUS=draft` – jedes Release
-landet als Entwurf, du gibst es in der Console frei. Nach der Freigabe für Produktion `PLAY_TRACK=production` und
-`PLAY_RELEASE_STATUS=completed`, wenn jeder Tag direkt veröffentlicht werden soll – oder bei `draft` bleiben und jedes
-Release in der Console prüfen.
+Recommended: during the closed test `PLAY_TRACK=alpha`, `PLAY_RELEASE_STATUS=draft`. Every release arrives as a draft and you
+release it in the console. After approval for production, `PLAY_TRACK=production` and `PLAY_RELEASE_STATUS=completed` if every
+tag should be published directly, or stay with `draft` and check every release in the console.
 
-## 8. Fehlersuche
+## 8. Troubleshooting
 
-| Meldung | Ursache und Lösung |
+| Message | Cause and fix |
 |---|---|
-| `Package not found: app.kopfwetter` | Die erste AAB wurde noch nicht von Hand hochgeladen (Schritt 6), oder das Dienstkonto hat keinen Zugriff auf die App. |
-| `The caller does not have permission` | Berechtigungen des Dienstkontos in der Play Console fehlen oder greifen noch nicht. |
-| `Only releases with status draft may be created on draft app` | `PLAY_RELEASE_STATUS=draft` lassen, bis die App einmal veröffentlicht ist. |
-| `Version code … has already been used` | Höheren Tag mit `release.sh` anlegen. |
-| `Your app must target Android 16 (API level 36)` | `targetSdkVersion` in `mobile/android/variables.gradle` erhöhen (aktuell 36). |
-| Ablehnung wegen App-Zugriff | Prüfkonto, Passwort und TOTP-Schlüssel in *App-Zugriff* prüfen. |
-| Ablehnung wegen Gesundheitsangaben | Beschreibung und Screenshots dürfen keine Heilversprechen enthalten; Hinweis „kein Medizinprodukt“ steht in der Beschreibung. |
+| `Package not found: app.kopfwetter` | The first AAB hasn't been uploaded by hand yet (step 6), or the service account has no access to the app. |
+| `The caller does not have permission` | The service account's permissions in the Play Console are missing or not yet in effect. |
+| `Only releases with status draft may be created on draft app` | Leave `PLAY_RELEASE_STATUS=draft` until the app has been published once. |
+| `Version code … has already been used` | Create a higher tag with `release.sh`. |
+| `Your app must target Android 16 (API level 36)` | Increase `targetSdkVersion` in `mobile/android/variables.gradle` (currently 36). |
+| Rejection because of app access | Check the review account, password and TOTP key in *App access*. |
+| Rejection because of health information | Description and screenshots must not promise healing; the note "not a medical device" is in the description. |

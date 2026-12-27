@@ -1,5 +1,3 @@
-**English** · [Deutsch](README.de.md)
-
 # Kopfwetter – mood diary (self-hosted)
 
 Daily mood diary: mood, anxiety, drive (each 1–10), activities, medication and a note,
@@ -10,7 +8,7 @@ FastAPI + SQLite in one container, **with multiple accounts, registration with a
 
 **More documents:** [Cryptography and threat model](docs/CRYPTO.md) · [Reporting security issues](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Third-party licences](THIRD_PARTY_NOTICES.md) · [Release checklist](docs/RELEASE-CHECKLIST.md)
 
-**App releases** (in German): [Android](docs/android-release.md) · [Google Play](docs/play-store.md) · [F-Droid](docs/fdroid.md) · [iOS](docs/ios-release.md) · [AltStore PAL](docs/altstore-pal.md) · [Labs test app](docs/labs.md)
+**App releases:** [Android](docs/android-release.md) · [Google Play](docs/play-store.md) · [F-Droid](docs/fdroid.md) · [iOS](docs/ios-release.md) · [AltStore PAL](docs/altstore-pal.md) · [Labs test app](docs/labs.md)
 
 
 **Repositories:** the app (this repository, AGPL-3.0) and **kopfwetter/crypto** with the specification, test vectors and drafts for sharing and post-quantum cryptography (Apache-2.0).
@@ -199,7 +197,7 @@ if test features are switched on:
 - **Per account:** open the app once with `?labs=1` appended to the address; `?labs=0` hides them again. Entries are kept.
 - **Kopfwetter Labs:** a separate Android test app with its own icon, in which they are visible from the start. It is built from the `labs` branch.
 
-Details in [docs/labs.md](docs/labs.md) (German).
+Details in [docs/labs.md](docs/labs.md).
 
 ## Crisis mode
 
@@ -288,7 +286,7 @@ Without consent they can only view or export their data, or delete the account.
 
 ## Apps for iOS and Android
 
-The `mobile/` folder contains a Capacitor 8 project. Instructions are in [`mobile/README.md`](mobile/README.md) (German).
+The `mobile/` folder contains a Capacitor 8 project. Instructions are in [`mobile/README.md`](mobile/README.md).
 
 ## Icon and home screen
 

@@ -1,106 +1,104 @@
-# Android-App bauen und veröffentlichen
+# Building and publishing the Android app
 
-Für iOS siehe [ios-release.md](ios-release.md). Ein Tag `vX.Y.Z` baut beide Plattformen.
+For iOS see [ios-release.md](ios-release.md). A tag `vX.Y.Z` builds both platforms.
 
-Die Android-App wird ausschließlich in der GitLab-Pipeline gebaut. Auf dem Mac brauchst du weder Android Studio noch
-das Android-SDK – nur `git`, `keytool` (kommt mit einem JDK, siehe Schritt 1) und einen Passwortmanager.
+The Android app is built exclusively in the GitLab pipeline. On the Mac you need neither Android Studio nor the Android
+SDK, only `git`, `keytool` (comes with a JDK, see step 1) and a password manager.
 
-**Überblick**
+**Overview**
 
-| Was | Wann | Ergebnis |
+| What | When | Result |
 |---|---|---|
-| Debug-Build | von Hand, bei jeder Pipeline | `kopfwetter-0.0.0-dev.<commit>-debug.apk` zum Testen |
-| Release-Build | automatisch bei einem Tag `vX.Y.Z` | signierte `kopfwetter-X.Y.Z.apk`, `kopfwetter-X.Y.Z.aab`, Prüfsummen, Release-Seite |
+| Debug build | by hand, in any pipeline | `kopfwetter-0.0.0-dev.<commit>-debug.apk` for testing |
+| Release build | automatically for a tag `vX.Y.Z` | signed `kopfwetter-X.Y.Z.apk`, `kopfwetter-X.Y.Z.aab`, checksums, release page |
 
-**Wann brauche ich überhaupt einen neuen Build?** Die App lädt ihre Oberfläche von `https://kopfwetter.app`.
-Änderungen an Seiten, Add-ons, Texten und Logik sind nach dem Server-Deploy sofort in der App – ohne neue APK.
-Einen neuen Build brauchst du nur bei nativen Änderungen: Capacitor-Version oder -Plugins (z. B. Fingerabdruck,
-Erinnerungen), Icon und Startbildschirm, Android-Berechtigungen, App-Name, Server-Adresse in `capacitor.config`.
+**When do I need a new build at all?** The app loads its interface from `https://kopfwetter.app`. Changes to pages,
+add-ons, texts and logic are in the app right after the server deploy, without a new APK. You only need a new build for
+native changes: Capacitor version or plugins (e.g. fingerprint, reminders), icon and splash screen, Android permissions,
+app name, server address in `capacitor.config`.
 
 ---
 
-## 1. Einmalig: Signaturschlüssel anlegen
+## 1. Once: create the signing key
 
-Der Schlüssel beweist Android und Google Play, dass ein Update wirklich von dir kommt. **Geht er verloren, kannst du
-die veröffentlichte App nie wieder aktualisieren.** Behandle ihn wie einen Generalschlüssel.
+The key proves to Android and Google Play that an update really comes from you. **If it is lost, you can never update the
+published app again.** Treat it like a master key.
 
-1. JDK für `keytool` installieren, falls `keytool -help` nichts ausgibt (als Admin-Benutzer):
+1. Install a JDK for `keytool` if `keytool -help` prints nothing (as the admin user):
    ```bash
    brew install --cask temurin
    ```
-2. Passwort erzeugen und sofort im Passwortmanager speichern (Eintrag z. B. „Kopfwetter Android Keystore“):
+2. Generate a password and save it in the password manager right away (entry e.g. "Kopfwetter Android Keystore"):
    ```bash
    openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32; echo
    ```
-   Nur Buchstaben und Ziffern: GitLab kann es dann maskieren, und `$` würde in der Pipeline als Variable gelesen.
-3. Schlüssel anlegen – in einem Ordner **außerhalb** des Repositorys:
+   Letters and digits only: GitLab can then mask it, and `$` would be read as a variable in the pipeline.
+3. Create the key, in a folder **outside** the repository:
    ```bash
    mkdir -p ~/Sicher/kopfwetter && cd ~/Sicher/kopfwetter
    keytool -genkeypair -v -keystore kopfwetter-release.jks -alias kopfwetter \
      -keyalg RSA -keysize 4096 -validity 10000
    ```
-   - *Keystore-Passwort:* das Passwort aus Schritt 2 (zweimal).
-   - *Name, Organisation, Ort …:* frei wählbar, wird nur im Zertifikat gespeichert (z. B. Vor- und Nachname, `Hannover`, `DE`).
-   - Ein eigenes Schlüssel-Passwort fragt `keytool` meist nicht ab (Format PKCS12): Es ist dasselbe wie das Keystore-Passwort.
-4. Prüfen:
+   - *Keystore password:* the password from step 2 (twice).
+   - *Name, organisation, city …:* your choice, only stored in the certificate (e.g. first and last name, `Hannover`, `DE`).
+   - `keytool` usually doesn't ask for a separate key password (PKCS12 format): it is the same as the keystore password.
+4. Check:
    ```bash
    keytool -list -v -keystore kopfwetter-release.jks -alias kopfwetter
    ```
-   Den SHA-256-Fingerabdruck notierst du im Passwortmanager dazu. Damit kann man später prüfen, ob eine APK von dir signiert ist.
-5. Sichern: die `.jks`-Datei als Anhang in den Passwortmanager-Eintrag **und** in ein zweites, verschlüsseltes Backup
-   (z. B. verschlüsseltes Disk-Image oder `age`-verschlüsselt auf einem externen Datenträger). GitLab gibt Datei-Variablen
-   nicht mehr zum Download heraus – GitLab ist kein Backup.
+   Note the SHA-256 fingerprint in the password manager as well. It lets you check later whether an APK was signed by you.
+5. Back up: the `.jks` file as an attachment in the password manager entry **and** in a second, encrypted backup
+   (e.g. an encrypted disk image, or `age`-encrypted on an external drive). GitLab doesn't let you download file variables
+   again. GitLab is not a backup.
 
-Die `.jks`-Datei kommt **nie** ins Repository. `einrichten.sh` und `gitleaks` schlagen an, falls doch.
+The `.jks` file **never** goes into the repository. `einrichten.sh` and `gitleaks` raise an alarm if it does.
 
-## 2. Einmalig: GitLab einrichten
+## 2. Once: set up GitLab
 
-Im Projekt `kopfwetter/kopfwetter`:
+In the project `kopfwetter/kopfwetter`:
 
-1. **Settings → CI/CD → Variables → Add variable**, viermal:
+1. **Settings → CI/CD → Variables → Add variable**, four times:
 
    | Key | Type | Value | Protect | Mask |
    |---|---|---|---|---|
-   | `KW_KEYSTORE_FILE` | **File** | Inhalt: die `.jks`-Datei (siehe unten) | ✔ | – |
-   | `KW_KEYSTORE_PASSWORD` | Variable | Passwort aus Schritt 1.2 | ✔ | ✔ (*Masked and hidden*) |
+   | `KW_KEYSTORE_FILE` | **File** | content: the `.jks` file (see below) | ✔ | – |
+   | `KW_KEYSTORE_PASSWORD` | Variable | password from step 1.2 | ✔ | ✔ (*Masked and hidden*) |
    | `KW_KEY_ALIAS` | Variable | `kopfwetter` | ✔ | – |
-   | `KW_KEY_PASSWORD` | Variable | dasselbe Passwort | ✔ | ✔ (*Masked and hidden*) |
+   | `KW_KEY_PASSWORD` | Variable | the same password | ✔ | ✔ (*Masked and hidden*) |
 
-   Bei *Expand variable reference* jeweils den Haken entfernen.
+   Untick *Expand variable reference* for each of them.
 
-   Die `.jks`-Datei ist binär. Eine File-Variable nimmt Text, deshalb wird sie als Base64 eingetragen und die Pipeline
-   wandelt sie zurück. Inhalt in die Zwischenablage kopieren:
+   The `.jks` file is binary. A file variable takes text, so it is entered as Base64 and the pipeline converts it back.
+   Copy the content to the clipboard:
    ```bash
    base64 -i ~/Sicher/kopfwetter/kopfwetter-release.jks | pbcopy
    ```
-   und als Value von `KW_KEYSTORE_FILE` einfügen. Danach Zwischenablage leeren (`pbcopy < /dev/null`).
-2. **Settings → Repository → Protected tags → Add tag:** Tag `v*`, *Allowed to create:* Maintainers.
-   Nur geschützte Tags bekommen die geschützten Variablen – ohne diesen Schritt startet kein Release-Build.
-3. **Settings → CI/CD → Runners:** *Instance runners* müssen aktiv sein (Standard auf gitlab.com).
+   and paste it as the value of `KW_KEYSTORE_FILE`. Then clear the clipboard (`pbcopy < /dev/null`).
+2. **Settings → Repository → Protected tags → Add tag:** tag `v*`, *Allowed to create:* Maintainers.
+   Only protected tags get the protected variables. Without this step no release build starts.
+3. **Settings → CI/CD → Runners:** *Instance runners* must be enabled (default on gitlab.com).
 
-## 3. Testversion bauen (Debug)
+## 3. Building a test version (debug)
 
-1. Änderungen pushen. In **Build → Pipelines** die Pipeline öffnen.
-2. Beim Job **`android-debug`** auf ▶ klicken. Der erste Lauf dauert ca. 10–15 Minuten (SDK-Download), danach
-   hilft der Cache.
-3. Im Job rechts **Job artifacts → Download**, ZIP entpacken: `kopfwetter-0.0.0-dev.<commit>-debug.apk`.
-4. Auf das Handy bringen (AirDrop geht nicht – z. B. per Mail an dich, Cloud-Ordner, oder die Artefakt-Seite direkt
-   im Handy-Browser öffnen) und antippen. Beim ersten Mal *Installation aus unbekannten Quellen* für die App erlauben,
-   aus der du installierst.
+1. Push your changes. Open the pipeline in **Build → Pipelines**.
+2. Click ▶ on the job **`android-debug`**. The first run takes about 10–15 minutes (SDK download), after that the cache helps.
+3. In the job, on the right: **Job artifacts → Download**, unpack the ZIP: `kopfwetter-0.0.0-dev.<commit>-debug.apk`.
+4. Get it onto the phone (AirDrop doesn't work; mail it to yourself, use a cloud folder or open the artifact page directly
+   in the phone's browser) and tap it. The first time, allow *installation from unknown sources* for the app you install from.
 
-Debug-Builds tragen immer `versionCode 1` und werden mit einem wechselnden Testschlüssel signiert. Vor dem nächsten
-Debug-Build deshalb die alte App deinstallieren. Deine Einträge liegen verschlüsselt auf dem Server und sind nach dem
-Anmelden wieder da; die Anmeldung auf dem Gerät musst du neu machen.
+Debug builds always have `versionCode 1` and are signed with a changing test key. So uninstall the old app before the next
+debug build. Your entries are stored encrypted on the server and are back after signing in; you have to set up sign-in on
+the device again.
 
-## 4. Version veröffentlichen (Release)
+## 4. Publishing a version (release)
 
-### Versionsnummern
+### Version numbers
 
-Die Version steht in `mobile/version.properties` und im passenden Git-Tag `vX.Y.Z`. Beides setzt das Skript
-`mobile/scripts/release.sh` in einem Schritt; von Hand änderst du nichts. Die Pipeline bricht ab, wenn Tag und Datei
-nicht zusammenpassen. Die Datei braucht F-Droid, das die App selbst aus dem Quellcode baut (siehe [fdroid.md](fdroid.md)).
+The version is in `mobile/version.properties` and in the matching Git tag `vX.Y.Z`. The script `mobile/scripts/release.sh`
+sets both in one step; you change nothing by hand. The pipeline stops if tag and file don't match. F-Droid needs the file,
+because it builds the app from source itself (see [fdroid.md](fdroid.md)).
 
-| Tag | versionName (sichtbar) | versionCode (für Android/Play) |
+| Tag | versionName (visible) | versionCode (for Android/Play) |
 |---|---|---|
 | `v0.9.0` | 0.9.0 | 900 |
 | `v1.0.0` | 1.0.0 | 10000 |
@@ -108,95 +106,93 @@ nicht zusammenpassen. Die Datei braucht F-Droid, das die App selbst aus dem Quel
 | `v1.2.3` | 1.2.3 | 10203 |
 | `v2.0.0` | 2.0.0 | 20000 |
 
-Formel: `Major × 10000 + Minor × 100 + Patch`. Daraus folgen drei Regeln:
+Formula: `major × 10000 + minor × 100 + patch`. Three rules follow from it:
 
-- Tags immer genau im Format `vX.Y.Z` – `v1.0` oder `1.0.0` lässt den Job mit einer Fehlermeldung abbrechen.
-- Minor und Patch höchstens 99.
-- Jede Version muss **höher** sein als die vorige. Google Play lehnt gleiche oder kleinere `versionCode` ab, Android
-  installiert sie nicht als Update. Ein Tag, der schon einmal veröffentlicht war, wird nicht neu vergeben.
+- Tags always have exactly the format `vX.Y.Z`; `v1.0` or `1.0.0` makes the job stop with an error message.
+- Minor and patch at most 99.
+- Every version must be **higher** than the previous one. Google Play rejects equal or lower `versionCode`s, and Android
+  won't install them as an update. A tag that has been published is not reused.
 
-Faustregel für die Wahl: Patch (`1.0.1`) für Fehlerbehebungen, Minor (`1.1.0`) für neue Funktionen, Major (`2.0.0`)
-für grundlegende Änderungen.
+Rule of thumb: patch (`1.0.1`) for bug fixes, minor (`1.1.0`) for new features, major (`2.0.0`) for fundamental changes.
 
-### Ablauf
+### Steps
 
 ```bash
 git switch main && git pull
-# optional: Änderungsnotizen für F-Droid, Dateiname = versionCode
-#   fastlane/metadata/android/de-DE/changelogs/10100.txt und en-US/changelogs/10100.txt
+# optional: change notes for F-Droid, file name = versionCode
+#   fastlane/metadata/android/de-DE/changelogs/10100.txt and en-US/changelogs/10100.txt
 sh mobile/scripts/release.sh 1.1.0
 git push && git push origin v1.1.0
 ```
 
-Das Skript prüft, dass die neue Version höher ist und keine ungespeicherten Änderungen vorliegen, setzt
-`mobile/version.properties`, committet („release: Kopfwetter 1.1.0“) und legt den Tag an.
+The script checks that the new version is higher and that there are no uncommitted changes, sets
+`mobile/version.properties`, commits ("release: Kopfwetter 1.1.0") and creates the tag.
 
-Die Pipeline baut dann:
+The pipeline then builds:
 
-1. `android-release` – signierte APK und AAB, dazu `kopfwetter-1.0.0.sha256`. Im Log steht
-   `versionName=1.1.0 versionCode=10100` zur Kontrolle.
-2. `android-gitlab-release` – legt unter **Deploy → Releases** die Seite „Kopfwetter 1.0.0“ mit Download-Links an.
-   Die Dateien verfallen nicht.
+1. `android-release`: signed APK and AAB, plus `kopfwetter-1.0.0.sha256`. The log shows
+   `versionName=1.1.0 versionCode=10100` for checking.
+2. `android-gitlab-release`: creates the page "Kopfwetter 1.0.0" with download links under **Deploy → Releases**.
+   The files don't expire.
 
-Kein Release-Job zu sehen? Dann ist der Tag nicht geschützt oder `KW_KEYSTORE_FILE` fehlt (Schritt 2).
+No release job to be seen? Then the tag isn't protected or `KW_KEYSTORE_FILE` is missing (step 2).
 
-### Prüfen, bevor du verteilst
+### Check before you distribute
 
-APK auf ein Handy installieren und kurz durchklicken: Anmelden, Tag eintragen, Verlauf öffnen. Wer die Signatur prüfen
-will (Android-SDK nötig, also nicht auf dem Mac): `apksigner verify --print-certs kopfwetter-1.0.0.apk` – der
-SHA-256-Fingerabdruck muss mit dem aus Schritt 1.4 übereinstimmen.
+Install the APK on a phone and click through briefly: sign in, enter a day, open the history. To verify the signature
+(needs the Android SDK, so not on the Mac): `apksigner verify --print-certs kopfwetter-1.0.0.apk`. The SHA-256
+fingerprint must match the one from step 1.4.
 
-### Fehlerhaften Tag zurücknehmen
+### Withdrawing a faulty tag
 
-Nur solange die Version **nirgends hochgeladen** wurde:
+Only as long as the version hasn't been **uploaded anywhere**:
 
-1. In GitLab unter **Code → Tags** beim Tag auf das Papierkorb-Symbol klicken. Geschützte Tags lassen sich nur dort
-   löschen, `git push origin :refs/tags/…` lehnt GitLab ab. Eine eventuell angelegte Release-Seite unter
-   **Deploy → Releases** vorher löschen.
-2. Lokal löschen und auf dem aktuellen Commit neu setzen (`mobile/version.properties` stimmt ja schon):
+1. In GitLab under **Code → Tags**, click the bin icon next to the tag. Protected tags can only be deleted there; GitLab
+   rejects `git push origin :refs/tags/…`. If a release page was created under **Deploy → Releases**, delete it first.
+2. Delete it locally and set it again on the current commit (`mobile/version.properties` is already right):
    ```bash
    git tag -d v1.1.0
    git tag -a v1.1.0 -m "Kopfwetter 1.1.0" && git push origin v1.1.0
    ```
 
-Ist die Version schon bei Google Play oder F-Droid, nimm stattdessen die nächste Nummer
+If the version is already on Google Play or F-Droid, use the next number instead
 (`sh mobile/scripts/release.sh 1.1.1`).
 
 ## 5. Google Play
 
-Konto, Store-Eintrag, Pflichtangaben, Testphase und automatischer Upload: [play-store.md](play-store.md).
+Account, store listing, mandatory declarations, test phase and automatic upload: [play-store.md](play-store.md).
 
-## 6. Direkt verteilen (ohne Store)
+## 6. Distributing directly (without a store)
 
-Die signierte `kopfwetter-X.Y.Z.apk` von der Release-Seite kannst du selbst anbieten, z. B. als Download-Link auf
-kopfwetter.app. Updates installieren sich über die alte Version, solange sie mit demselben Schlüssel signiert sind und
-der `versionCode` steigt. Eine aus Google Play installierte App lässt sich **nicht** mit der direkt verteilten APK
-aktualisieren (andere Signatur durch Play App Signing) – Nutzer bleiben bei dem Weg, über den sie installiert haben.
+You can offer the signed `kopfwetter-X.Y.Z.apk` from the release page yourself, e.g. as a download link on kopfwetter.app.
+Updates install over the old version as long as they are signed with the same key and the `versionCode` goes up. An app
+installed from Google Play **can't** be updated with the directly distributed APK (different signature through Play App
+Signing). Users stay with the route they installed from.
 
-F-Droid baut Apps selbst aus dem Quellcode und nutzt dafür eigene Metadaten; die Pipeline-Dateien sind dafür nicht
-nötig. Das ist ein eigener Schritt, wenn es so weit ist.
+F-Droid builds apps from source itself and uses its own metadata for that; the pipeline files aren't needed.
+See [fdroid.md](fdroid.md).
 
-## 7. Fehlersuche
+## 7. Troubleshooting
 
-| Meldung im Job-Log | Ursache und Lösung |
+| Message in the job log | Cause and fix |
 |---|---|
-| `Tag '…' hat nicht das Format vX.Y.Z` | Tag löschen (siehe oben) und korrekt neu setzen. |
-| `mobile/version.properties (…) passt nicht zum Tag` | Tag wurde von Hand gesetzt. Tag löschen und mit `sh mobile/scripts/release.sh X.Y.Z` neu anlegen. |
-| Release-Job erscheint nicht | Tag `v*` nicht geschützt, oder `KW_KEYSTORE_FILE` fehlt bzw. ist nicht „Protected“. |
-| `Keystore was tampered with, or password was incorrect` | `KW_KEYSTORE_PASSWORD` falsch, oder Base64-Inhalt unvollständig eingefügt. |
-| `Invalid keystore format` | `KW_KEYSTORE_FILE` ist nicht Base64-kodiert eingetragen (Schritt 2.1). |
-| `Cannot recover key` | `KW_KEY_PASSWORD` stimmt nicht – bei PKCS12 = Keystore-Passwort. |
-| `No key with alias 'kopfwetter'` | `KW_KEY_ALIAS` falsch geschrieben. Alias prüfen mit `keytool -list -keystore …`. |
-| `SDK location not found` / Lizenzfehler | Cache leeren: *Build → Pipelines → Clear runner caches*, neu starten. |
-| Job bricht nach 60 Minuten ab | Erster Lauf ohne Cache war zu langsam: *Settings → CI/CD → General pipelines → Timeout* auf 90 Minuten. |
-| Google Play: „Version code … has already been used“ | Höheren Tag setzen. |
-| Handy: „App nicht installiert“ | Alte Version mit anderer Signatur (z. B. Debug) zuerst deinstallieren. |
+| `Tag '…' hat nicht das Format vX.Y.Z` | Tag has the wrong format. Delete it (see above) and set it correctly. |
+| `mobile/version.properties (…) passt nicht zum Tag` | Tag was set by hand. Delete it and create it with `sh mobile/scripts/release.sh X.Y.Z`. |
+| Release job doesn't appear | Tag `v*` not protected, or `KW_KEYSTORE_FILE` missing or not "Protected". |
+| `Keystore was tampered with, or password was incorrect` | `KW_KEYSTORE_PASSWORD` wrong, or Base64 content pasted incompletely. |
+| `Invalid keystore format` | `KW_KEYSTORE_FILE` not entered as Base64 (step 2.1). |
+| `Cannot recover key` | `KW_KEY_PASSWORD` is wrong; with PKCS12 it equals the keystore password. |
+| `No key with alias 'kopfwetter'` | `KW_KEY_ALIAS` misspelled. Check the alias with `keytool -list -keystore …`. |
+| `SDK location not found` / licence errors | Clear the cache: *Build → Pipelines → Clear runner caches*, then restart. |
+| Job stops after 60 minutes | First run without cache was too slow: *Settings → CI/CD → General pipelines → Timeout* to 90 minutes. |
+| Google Play: "Version code … has already been used" | Set a higher tag. |
+| Phone: "App not installed" | Uninstall the old version with a different signature (e.g. debug) first. |
 
-Kommst du nicht weiter: die letzten 50 Zeilen des Job-Logs genügen meist zur Diagnose.
+If you're stuck: the last 50 lines of the job log are usually enough for a diagnosis.
 
-## 8. Lokal bauen (nur falls doch nötig)
+## 8. Building locally (only if you must)
 
-Mit installiertem Android-SDK und JDK 21 im Ordner `mobile/`:
+With the Android SDK and JDK 21 installed, in the folder `mobile/`:
 
 ```bash
 npm ci --ignore-scripts && npm run build && npx cap sync android && cd android
@@ -206,4 +202,4 @@ read -rs KW_KEYSTORE_PASSWORD && export KW_KEYSTORE_PASSWORD KW_KEY_PASSWORD="$K
 ./gradlew bundleRelease assembleRelease
 ```
 
-Hier ist `KW_KEYSTORE_FILE` ein normaler Dateipfad, kein Base64.
+Here `KW_KEYSTORE_FILE` is an ordinary file path, not Base64.

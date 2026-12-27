@@ -1,105 +1,104 @@
-# Kopfwetter über AltStore PAL veröffentlichen
+# Publishing Kopfwetter via AltStore PAL
 
-AltStore PAL ist ein offizieller alternativer App-Marktplatz für iPhone und iPad in der EU (außerdem Japan und
-Brasilien). Er installiert nur Apps, die Apple **notarisiert** hat. Die App selbst und die Quelle – eine JSON-Datei mit
-den App-Angaben – liegen auf deinem eigenen Server; AltStore zeigt sie Nutzern an, die die Quelle hinzufügen.
+AltStore PAL is an official alternative app marketplace for iPhone and iPad in the EU (also in Japan and Brazil). It only
+installs apps that Apple has **notarised**. The app itself and the source, a JSON file with the app details, live on your
+own server; AltStore shows them to users who add the source.
 
-Kopfwetter liefert beides selbst aus: `https://kopfwetter.app/altstore/source.json` und darunter die Apple-Pakete
-(ADP, *Alternative Distribution Package*). Das Skript `mobile/scripts/altstore.py` legt neue Versionen ab und pflegt die
-Quelle.
+Kopfwetter serves both itself: `https://kopfwetter.app/altstore/source.json` and, below it, the Apple packages
+(ADP, *Alternative Distribution Package*). The script `mobile/scripts/altstore.py` stores new versions and maintains the
+source.
 
-**Was du brauchst**
+**What you need**
 
-- Mitgliedschaft im Apple Developer Program, App-ID `app.kopfwetter` und die App in App Store Connect
-  (Schritte 1–3 in [ios-release.md](ios-release.md))
-- einen iOS-Build in App Store Connect – den lädt der Pipeline-Job `ios-release` bei jedem Tag hoch
-- Zugang zum Server, auf dem Kopfwetter läuft (das Skript braucht nur Python 3)
+- membership in the Apple Developer Program, the app ID `app.kopfwetter` and the app in App Store Connect
+  (steps 1–3 in [ios-release.md](ios-release.md))
+- an iOS build in App Store Connect; the pipeline job `ios-release` uploads one for every tag
+- access to the server Kopfwetter runs on (the script only needs Python 3)
 
-**Kosten:** Apple berechnet für Apps aus alternativen Marktplätzen eine Provision nur auf digitale Verkäufe in der App.
-Kopfwetter verkauft nichts, also fällt nichts an. Wohnsitz oder Firma in der EU sind nicht nötig.
+**Cost:** for apps from alternative marketplaces, Apple only charges a commission on digital sales in the app.
+Kopfwetter sells nothing, so nothing is due. You don't need to live or have a company in the EU.
 
 ---
 
-## 1. Einmalig: EU-Bedingungen in App Store Connect
+## 1. Once: EU terms in App Store Connect
 
-In App Store Connect unter *Business* (bzw. *Agreements*) die aktuellen Bedingungen für Apps in der EU akzeptieren und
-die Verteilung über alternative Marktplätze aktivieren. Seit Oktober 2026 gelten dafür einheitliche Bedingungen für
-alle EU-Apps; die genaue Bezeichnung des Schritts kann sich ändern – maßgeblich ist, was App Store Connect anzeigt.
+In App Store Connect under *Business* (or *Agreements*), accept the current terms for apps in the EU and enable
+distribution through alternative marketplaces. Since October 2026 uniform terms apply to all EU apps; the exact name of
+the step may change, so go by what App Store Connect shows.
 
-## 2. Einmalig: AltStore PAL als Marktplatz eintragen
+## 2. Once: register AltStore PAL as a marketplace
 
-1. **Developer ID nachsehen:** App Store Connect → oben rechts dein Name → *Edit Profile*. Gemeint ist die lange ID
-   (UUID) dort, **nicht** die zehnstellige Team-ID – mit der schlägt die Registrierung ohne Meldung fehl.
-2. **Bei AltStore registrieren** (Terminal, beliebiger Rechner):
+1. **Look up the developer ID:** App Store Connect → your name at the top right → *Edit Profile*. This means the long ID
+   (UUID) there, **not** the ten-character team ID. With the team ID, registration fails without a message.
+2. **Register with AltStore** (terminal, any computer):
    ```bash
    curl -X POST https://api.altstore.io/register \
      --header "Content-Type: application/json" \
-     --data '{ "developerID": "DEINE-DEVELOPER-ID", "email": "deine@adresse" }'
+     --data '{ "developerID": "YOUR-DEVELOPER-ID", "email": "you@example.org" }'
    ```
-   Die Antwort enthält ein `token` mit Ablaufdatum.
-3. **Token eintragen:** App Store Connect → *Users and Access* → *Integrations* → *Marketplace* → **+** → Token
-   einfügen, App Kopfwetter auswählen, *Yes, send notifications* wählen. Dann verarbeitet AltStore jeden notarisierten
-   Build von selbst.
-4. **Apple-ID der App eintragen:** App Store Connect → Kopfwetter → *App Information* → *Apple ID* (nur Ziffern). Diese
-   Zahl in `mobile/altstore/app.json` bei `marketplaceID` eintragen (statt `APPLE_ID_DER_APP`) und committen. Ohne sie
-   verweigert das Skript die Arbeit.
+   The response contains a `token` with an expiry date.
+3. **Enter the token:** App Store Connect → *Users and Access* → *Integrations* → *Marketplace* → **+** → paste the
+   token, select the app Kopfwetter, choose *Yes, send notifications*. AltStore then processes every notarised build by
+   itself.
+4. **Enter the app's Apple ID:** App Store Connect → Kopfwetter → *App Information* → *Apple ID* (digits only). Put this
+   number in `marketplaceID` in `mobile/altstore/app.json` (replacing `APPLE_ID_DER_APP`) and commit. Without it the
+   script refuses to work.
 
-## 3. Version notarisieren
+## 3. Notarise a version
 
-Für jede Version, die über AltStore erscheinen soll:
+For every version that should appear on AltStore:
 
-1. Release wie gewohnt anlegen (`sh mobile/scripts/release.sh X.Y.Z`, Push, Tag). `ios-release` lädt den Build hoch.
-2. App Store Connect → Kopfwetter → neue Version (gleiche Versionsnummer) → Build auswählen.
-3. Im Bereich *App Review* bei *Review Type* auf **Edit** → **Notarization** → speichern → zur Prüfung einreichen.
-   Notarisierung ist eine Grundprüfung auf Sicherheit, Funktion und korrekte Angaben, keine inhaltliche App-Store-Prüfung;
-   sie dauert meist Stunden bis wenige Tage.
+1. Create a release as usual (`sh mobile/scripts/release.sh X.Y.Z`, push, tag). `ios-release` uploads the build.
+2. App Store Connect → Kopfwetter → new version (same version number) → select the build.
+3. In the *App Review* section, at *Review Type*, click **Edit** → **Notarization** → save → submit for review.
+   Notarisation is a basic check for security, function and correct information, not an App Store content review;
+   it usually takes from hours to a few days.
 
-Erscheint dieselbe Version auch im App Store, entfällt der Schritt: Eine App-Store-Freigabe notarisiert automatisch.
+If the same version is also published in the App Store, this step isn't needed: App Store approval notarises automatically.
 
-## 4. Paket auf den Server holen
+## 4. Fetch the package to the server
 
-1. **ADP-ID** der notarisierten Version in App Store Connect nachsehen (Apple-Hilfe: *Get an alternative distribution
+1. Look up the **ADP ID** of the notarised version in App Store Connect (Apple help: *Get an alternative distribution
    package ID*).
-2. Auf dem Server im Kopfwetter-Verzeichnis (dort, wo `compose.yaml` liegt):
+2. On the server, in the Kopfwetter directory (where `compose.yaml` is):
    ```bash
    git pull
    python3 mobile/scripts/altstore.py --dir ./data/altstore fetch ADP-ID
    ```
-   Das Skript fragt bei AltStore nach dem verarbeiteten Paket, lädt es herunter und legt es **unverändert** unter
-   `data/altstore/kopfwetter/X.Y.Z/` ab. Dann trägt es die Version vorne in `data/altstore/source.json` ein: Version und
-   Build-Nummer, Mindest-iOS, Größe, Berechtigungen und Datenschutz-Texte liest es direkt aus dem Paket (AltStore
-   verweigert die Installation, wenn diese Angaben nicht genau passen), die Änderungsnotiz aus
-   `fastlane/metadata/android/de-DE/changelogs/<Build>.txt`.
-3. Meldet es „Paket noch nicht fertig“, ist AltStore noch nicht so weit. Später erneut starten, oder die Verarbeitung
-   von Hand anstoßen:
+   The script asks AltStore for the processed package, downloads it and stores it **unchanged** under
+   `data/altstore/kopfwetter/X.Y.Z/`. It then puts the version at the front of `data/altstore/source.json`: it reads
+   version and build number, minimum iOS, size, permissions and privacy texts directly from the package (AltStore refuses
+   to install if these don't match exactly), and the change note from
+   `fastlane/metadata/android/de-DE/changelogs/<build>.txt`.
+3. If it reports `Paket noch nicht fertig` (package not ready yet), AltStore hasn't finished. Run it again later or
+   trigger the processing by hand:
    ```bash
    curl -X POST https://api.altstore.io/adps --header "Content-Type: application/json" --data '{ "adpID": "ADP-ID" }'
    ```
-4. Prüfen:
+4. Check:
    ```bash
    python3 mobile/scripts/altstore.py --dir ./data/altstore check
    curl -sI https://kopfwetter.app/altstore/kopfwetter/X.Y.Z/signature | grep -i content-type   # application/octet-stream
    ```
 
-Hast du das Paket schon als Datei (z. B. aus App Store Connect heruntergeladen):
-`python3 mobile/scripts/altstore.py --dir ./data/altstore add paket.zip`.
+If you already have the package as a file (e.g. downloaded from App Store Connect):
+`python3 mobile/scripts/altstore.py --dir ./data/altstore add package.zip`.
 
-Die Dateien eines Pakets dürfen nach dem Notarisieren nicht verändert werden – auch kein Umformatieren der
-`manifest.json`. Eine einmal veröffentlichte Versionsnummer überschreibt das Skript deshalb nie; für Korrekturen eine
-neue Version bauen.
+The files of a package must not be changed after notarisation, not even by reformatting `manifest.json`. That is why the
+script never overwrites a version number once published; for corrections, build a new version.
 
-## 5. Einmalig: Quelle auf der Landingpage anbieten
+## 5. Once: offer the source on the landing page
 
-In der `.env` des Servers:
+In the server's `.env`:
 
 ```
 ALTSTORE_SOURCE=https://kopfwetter.app/altstore/source.json
 ```
 
-und Kopfwetter neu starten. Auf der Landingpage erscheint bei iOS der Knopf **AltStore PAL (EU)**. Er öffnet
-`https://altstore.io/source/kopfwetter.app/altstore/source.json`, worüber Nutzer die Quelle in AltStore PAL hinzufügen.
+and restart Kopfwetter. The landing page then shows the button **AltStore PAL (EU)** for iOS. It opens
+`https://altstore.io/source/kopfwetter.app/altstore/source.json`, where users add the source to AltStore PAL.
 
-Optional, damit Kopfwetter auch in der Suche von AltStore auftaucht:
+Optionally, so that Kopfwetter also shows up in AltStore's search:
 
 ```bash
 curl -X POST https://api.altstore.io/federate --header "Content-Type: application/json" \
@@ -108,20 +107,20 @@ curl -X POST https://api.altstore.io/federate --header "Content-Type: applicatio
 
 ## Updates
 
-Jede neue Version: Schritt 3 (notarisieren) und Schritt 4 (holen). AltStore PAL zeigt Nutzern das Update dann von
-selbst an. Alte Versionsordner nicht löschen, solange sie in der Quelle stehen.
+For every new version: step 3 (notarise) and step 4 (fetch). AltStore PAL then offers users the update by itself. Don't
+delete old version folders while they are listed in the source.
 
-## Fehlersuche
+## Troubleshooting
 
-| Problem | Ursache und Lösung |
+| Problem | Cause and fix |
 |---|---|
-| Registrierung liefert kein Token oder AltStore sieht keine Builds | Team-ID statt Developer-ID (UUID aus *Edit Profile*) verwendet |
-| `marketplaceID … eintragen` | Apple-ID der App in `mobile/altstore/app.json` fehlt (Schritt 2.4) |
-| `Paket noch nicht fertig` | Notarisierung oder AltStore-Verarbeitung läuft noch; ggf. `POST /adps` (Schritt 4.3) |
-| `… gibt es schon` | Version ist schon veröffentlicht; neue Version bauen |
-| AltStore: App lässt sich nicht installieren, Berechtigungen passen nicht | Quelle mit dem Skript erzeugen, nicht von Hand ändern; nach nativen Änderungen neues Paket holen |
-| Nutzer sehen nichts | AltStore PAL ab Version 2.2 nötig; App nur in EU, Japan und Brasilien verfügbar |
+| Registration returns no token, or AltStore sees no builds | Team ID used instead of the developer ID (UUID from *Edit Profile*) |
+| `marketplaceID … eintragen` | The app's Apple ID is missing in `mobile/altstore/app.json` (step 2.4) |
+| `Paket noch nicht fertig` | Notarisation or AltStore processing still running; if needed `POST /adps` (step 4.3) |
+| `… gibt es schon` | Version already published; build a new version |
+| AltStore: app can't be installed, permissions don't match | Generate the source with the script, don't edit it by hand; fetch a new package after native changes |
+| Users see nothing | AltStore PAL 2.2 or later required; app only available in the EU, Japan and Brazil |
 
-Quellen: [AltStore – Distribute with AltStore PAL](https://faq.altstore.io/developers/distribute-with-altstore-pal),
+Sources: [AltStore – Distribute with AltStore PAL](https://faq.altstore.io/developers/distribute-with-altstore-pal),
 [AltStore – REST API](https://faq.altstore.io/developers/rest-api), [AltStore – Make a Source](https://faq.altstore.io/developers/make-a-source),
 [Apple – Changes for apps in the EU](https://developer.apple.com/support/dma-and-apps-in-the-EU).

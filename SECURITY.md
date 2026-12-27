@@ -1,16 +1,16 @@
-# Sicherheitslücken melden
+# Reporting security issues
 
-Kopfwetter speichert Gesundheitsdaten. Bitte melde Sicherheitsprobleme **nicht** als öffentliches Issue.
+Kopfwetter stores health data. Please do **not** report security problems as a public issue.
 
-- **Wie:** Lege im GitLab-Projekt ein **vertrauliches Issue** an (Häkchen „This issue is confidential“) oder schreibe an die E-Mail-Adresse aus dem [Impressum](https://kopfwetter.app/impressum).
-- **Was hilft:** betroffene Version oder Commit, Schritte zum Nachvollziehen, mögliche Auswirkung und gern ein Vorschlag zur Behebung
-- **Antwort:** innerhalb von 7 Tagen. Eine Behebung wird so schnell wie möglich angestrebt, bei kritischen Lücken innerhalb von 30 Tagen.
-- **Veröffentlichung:** gemeinsam abgestimmt, nachdem ein Fix bereitsteht. Wer möchte, wird in den Release-Notes genannt.
+- **How:** create a **confidential issue** in the GitLab project (tick "This issue is confidential") or write to the email address in the [legal notice](https://kopfwetter.app/impressum).
+- **What helps:** affected version or commit, steps to reproduce, possible impact and, if you like, a suggested fix
+- **Response:** within 7 days. A fix is aimed for as quickly as possible, within 30 days for critical issues.
+- **Disclosure:** coordinated together once a fix is available. If you wish, you will be credited in the release notes.
 
-Bitte teste nur gegen eine eigene Installation, nicht gegen kopfwetter.app oder fremde Konten.
+Please only test against your own installation, not against kopfwetter.app or other people's accounts.
 
-Das Verfahren und seine bekannten Grenzen beschreibt [docs/CRYPTO.md](docs/CRYPTO.md).
+The scheme and its known limits are described in [docs/CRYPTO.md](docs/CRYPTO.md).
 
-## Unterstützte Versionen
+## Supported versions
 
-Sicherheitsupdates gibt es nur für den aktuellen Stand des Hauptzweigs.
+Security updates are only provided for the current state of the main branch.

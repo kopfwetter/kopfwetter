@@ -1,104 +1,103 @@
-# iOS-App bauen und veröffentlichen
+# Building and publishing the iOS app
 
-Die iOS-App wird in der GitLab-Pipeline auf den macOS-Runnern von GitLab gebaut (verfügbar über GitLab for Open Source).
-Auf dem Mac brauchst du weder Xcode noch ein Zertifikat – nur einen Browser, ein Terminal für `base64` und deinen
-Passwortmanager. Für die Verteilung in der EU über AltStore PAL siehe [altstore-pal.md](altstore-pal.md). Die Android-Anleitung steht in [android-release.md](android-release.md); Versionsnummern und Tags
-funktionieren für beide Plattformen gleich.
+The iOS app is built in the GitLab pipeline on GitLab's macOS runners (available through GitLab for Open Source).
+On the Mac you need neither Xcode nor a certificate, only a browser, a terminal for `base64` and your password manager.
+For distribution in the EU via AltStore PAL see [altstore-pal.md](altstore-pal.md). The Android guide is in
+[android-release.md](android-release.md); version numbers and tags work the same for both platforms.
 
-**Überblick**
+**Overview**
 
-| Job | Wann | Wofür | Apple-Konto nötig |
+| Job | When | What for | Apple account needed |
 |---|---|---|---|
-| `ios-simulator` | von Hand | prüft, ob die App baut; liefert eine Simulator-App | nein |
-| `ios-certs` | von Hand, einmal pro Jahr | legt Zertifikat und Provisioning-Profil an | ja |
-| `ios-release` | automatisch bei Tag `vX.Y.Z` | signierte `.ipa`, Upload zu TestFlight | ja |
+| `ios-simulator` | by hand | checks whether the app builds; produces a simulator app | no |
+| `ios-certs` | by hand, once a year | creates certificate and provisioning profile | yes |
+| `ios-release` | automatically for a tag `vX.Y.Z` | signed `.ipa`, upload to TestFlight | yes |
 
-Wie bei Android gilt: Die App lädt ihre Oberfläche von `https://kopfwetter.app`. Ein neuer Build ist nur bei nativen
-Änderungen nötig (Capacitor, Plugins, Icon, Berechtigungen, App-Name).
+As with Android, the app loads its interface from `https://kopfwetter.app`. A new build is only needed for native changes
+(Capacitor, plugins, icon, permissions, app name).
 
-Anders als bei Android gibt es bei iOS **keine Datei zum direkten Installieren**. Auf ein iPhone kommt die App nur über
-TestFlight (Test) oder den App Store.
+Unlike Android, iOS has **no file you can install directly**. The app only gets onto an iPhone through TestFlight (testing)
+or the App Store.
 
 ---
 
-## 0. Ohne Apple-Konto: prüfen, ob die App baut
+## 0. Without an Apple account: check whether the app builds
 
-In **Build → Pipelines** bei einer Pipeline den Job **`ios-simulator`** mit ▶ starten. Läuft er grün durch, kompiliert
-das iOS-Projekt. Bei Fehlern steht der Auszug im Log, das vollständige Protokoll liegt als `xcodebuild.log` in den
-Artefakten. Das ist der sinnvolle erste Schritt, bevor du Geld für das Apple-Konto ausgibst.
+In **Build → Pipelines**, start the job **`ios-simulator`** in a pipeline with ▶. If it runs green, the iOS project compiles.
+If there are errors, an excerpt is in the log and the full protocol is `xcodebuild.log` in the artifacts. This is the
+sensible first step before you spend money on the Apple account.
 
-## 1. Einmalig: Apple-Konto und App anlegen (im Browser)
+## 1. Once: create the Apple account and the app (in the browser)
 
-1. **Apple Developer Program** beitreten: [developer.apple.com/programs](https://developer.apple.com/programs/)
-   (Jahresgebühr). Als Einzelperson erscheint dein bürgerlicher Name als Anbieter im App Store; für einen Firmennamen
-   brauchst du eine Organisation mit D-U-N-S-Nummer. Die Freischaltung kann ein bis zwei Tage dauern.
-2. **Team-ID notieren:** developer.apple.com → *Account* → *Membership details* → *Team ID* (10 Zeichen).
-3. **App-ID registrieren:** *Certificates, Identifiers & Profiles* → *Identifiers* → **+** → *App IDs* → *App* →
-   Description `Kopfwetter`, Bundle ID **Explicit** `app.kopfwetter`. Keine zusätzlichen Capabilities nötig.
-4. **App in App Store Connect anlegen:** [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → *Apps* → **+** →
-   *New App*: Plattform iOS, Name `Kopfwetter` (muss im Store frei sein, sonst z. B. „Kopfwetter Stimmungstagebuch“),
-   Primary Language Deutsch, Bundle ID `app.kopfwetter`, SKU `kopfwetter`, User Access *Full Access*.
+1. Join the **Apple Developer Program**: [developer.apple.com/programs](https://developer.apple.com/programs/) (annual fee).
+   As an individual, your legal name appears as the seller in the App Store; for a company name you need an organisation
+   with a D-U-N-S number. Activation can take one to two days.
+2. **Note the team ID:** developer.apple.com → *Account* → *Membership details* → *Team ID* (10 characters).
+3. **Register the app ID:** *Certificates, Identifiers & Profiles* → *Identifiers* → **+** → *App IDs* → *App* →
+   Description `Kopfwetter`, Bundle ID **Explicit** `app.kopfwetter`. No additional capabilities needed.
+4. **Create the app in App Store Connect:** [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → *Apps* → **+** →
+   *New App*: platform iOS, name `Kopfwetter` (must be free in the store, otherwise e.g. "Kopfwetter Stimmungstagebuch"),
+   Primary Language German, Bundle ID `app.kopfwetter`, SKU `kopfwetter`, User Access *Full Access*.
 
-## 2. Einmalig: Schlüssel für die Pipeline
+## 2. Once: keys for the pipeline
 
-### App-Store-Connect-API-Schlüssel
+### App Store Connect API key
 
-Damit lädt die Pipeline Builds hoch und legt Zertifikate an, ohne dein Apple-Passwort und ohne 2FA-Abfrage.
+With it the pipeline uploads builds and creates certificates, without your Apple password and without a 2FA prompt.
 
 1. App Store Connect → *Users and Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**.
-   Name `GitLab CI`, Access **Admin** (Zertifikate anlegen erfordert hohe Rechte; nach dem ersten `ios-certs`-Lauf kannst
-   du einen zweiten Schlüssel mit *App Manager* anlegen und diesen hier ersetzen).
-2. **Key ID** und oben auf der Seite die **Issuer ID** notieren.
-3. **Download API Key** – die Datei `AuthKey_XXXXXXXXXX.p8` lässt sich **nur einmal** herunterladen. Sofort in den
-   Passwortmanager legen.
+   Name `GitLab CI`, Access **Admin** (creating certificates requires high privileges; after the first `ios-certs` run you
+   can create a second key with *App Manager* and replace this one).
+2. Note the **Key ID** and, at the top of the page, the **Issuer ID**.
+3. **Download API Key:** the file `AuthKey_XXXXXXXXXX.p8` can be downloaded **only once**. Put it in the password manager
+   right away.
 
-### Passwort für match
+### Password for match
 
-fastlane *match* verschlüsselt Zertifikat und Profil, bevor sie in GitLab gespeichert werden:
+fastlane *match* encrypts the certificate and profile before they are stored in GitLab:
 
 ```bash
 openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32; echo
 ```
 
-Im Passwortmanager speichern („Kopfwetter match“).
+Save it in the password manager ("Kopfwetter match").
 
-### GitLab-Token (nur für den ersten Lauf)
+### GitLab token (only for the first run)
 
-Das Ablegen der Zertifikate als *Secure Files* braucht Schreibrechte, die der normale Job-Token nicht hat:
-Projekt `kopfwetter/kopfwetter` → *Settings → Access tokens* → **Add new token**: Name `ios-certs`, Role **Maintainer**,
-Scope **api**, Ablaufdatum in einer Woche. Den Token nach Schritt 3 wieder löschen.
+Storing the certificates as *Secure Files* needs write access that the normal job token doesn't have:
+project `kopfwetter/kopfwetter` → *Settings → Access tokens* → **Add new token**: name `ios-certs`, role **Maintainer**,
+scope **api**, expiry in one week. Delete the token after step 3.
 
-### CI/CD-Variablen
+### CI/CD variables
 
-*Settings → CI/CD → Variables*, alle **Protected**, bei *Expand variable reference* den Haken entfernen:
+*Settings → CI/CD → Variables*, all **Protected**, with *Expand variable reference* unticked:
 
-| Key | Inhalt | Visibility |
+| Key | Content | Visibility |
 |---|---|---|
 | `ASC_KEY_ID` | Key ID | Visible |
 | `ASC_ISSUER_ID` | Issuer ID | Visible |
-| `ASC_KEY_CONTENT` | `.p8` als Base64: `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy` | Masked and hidden |
-| `APPLE_TEAM_ID` | Team-ID | Visible |
-| `MATCH_PASSWORD` | Passwort von oben | Masked and hidden |
-| `KW_GITLAB_TOKEN` | Projekt-Token von oben | Masked and hidden |
+| `ASC_KEY_CONTENT` | `.p8` as Base64: `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy` | Masked and hidden |
+| `APPLE_TEAM_ID` | team ID | Visible |
+| `MATCH_PASSWORD` | password from above | Masked and hidden |
+| `KW_GITLAB_TOKEN` | project token from above | Masked and hidden |
 
-Danach Zwischenablage leeren: `pbcopy < /dev/null`.
+Then clear the clipboard: `pbcopy < /dev/null`.
 
-## 3. Einmalig: Zertifikat und Profil anlegen
+## 3. Once: create certificate and profile
 
-1. *Build → Pipelines* → **Run pipeline** auf `main` (der Branch muss geschützt sein – auf gitlab.com ist `main` das
-   standardmäßig).
-2. Job **`ios-certs`** mit ▶ starten. fastlane legt ein *Apple Distribution*-Zertifikat und ein App-Store-Profil für
-   `app.kopfwetter` an und speichert beides verschlüsselt unter *Settings → CI/CD → Secure Files*.
-3. Prüfen, dass dort Dateien aufgetaucht sind.
-4. Variable `KW_GITLAB_TOKEN` löschen und den Token unter *Access tokens* widerrufen. Ab jetzt liest die Pipeline die
-   Secure Files mit ihrem eigenen, kurzlebigen Job-Token.
+1. *Build → Pipelines* → **Run pipeline** on `main` (the branch must be protected; on gitlab.com `main` is by default).
+2. Start the job **`ios-certs`** with ▶. fastlane creates an *Apple Distribution* certificate and an App Store profile for
+   `app.kopfwetter` and stores both encrypted under *Settings → CI/CD → Secure Files*.
+3. Check that files have appeared there.
+4. Delete the variable `KW_GITLAB_TOKEN` and revoke the token under *Access tokens*. From now on the pipeline reads the
+   Secure Files with its own short-lived job token.
 
-Ein Apple-Konto darf nur wenige Distribution-Zertifikate gleichzeitig haben. Den Job nicht mehrfach „zur Sicherheit“
-starten; er verwendet vorhandene Dateien wieder.
+An Apple account may only have a few distribution certificates at a time. Don't start the job repeatedly "to be safe"; it
+reuses existing files.
 
-## 4. Version veröffentlichen
+## 4. Publishing a version
 
-Ein Tag baut Android **und** iOS:
+One tag builds Android **and** iOS:
 
 ```bash
 git switch main && git pull
@@ -106,47 +105,47 @@ sh mobile/scripts/release.sh 1.1.0
 git push && git push origin v1.1.0
 ```
 
-`ios-release` setzt `CFBundleShortVersionString` = `1.1.0` und `CFBundleVersion` = `10100` (gleiche Formel wie bei
-Android, siehe Versionstabelle in der Android-Anleitung), signiert, lädt zu TestFlight hoch und legt die `.ipa` für
-90 Tage in die Artefakte. Der Job wartet nicht auf Apples Verarbeitung.
+`ios-release` sets `CFBundleShortVersionString` = `1.1.0` and `CFBundleVersion` = `10100` (same formula as for Android, see
+the version table in the Android guide), signs, uploads to TestFlight and keeps the `.ipa` in the artifacts for 90 days. The
+job doesn't wait for Apple's processing.
 
-Danach in App Store Connect:
+Then in App Store Connect:
 
-1. *TestFlight* – nach 10–30 Minuten erscheint der Build. Beim ersten Build fragt Apple nach der
-   **Exportkonformität (Verschlüsselung)**. Kopfwetter verschlüsselt Nutzerdaten mit Standardverfahren (AES-256-GCM,
-   Argon2id, HKDF, HMAC) und nutzt HTTPS. Die Einordnung ist eine Frage des US-Exportrechts; lies Apples Erläuterungen im
-   Dialog und beantworte sie entsprechend. Wenn die Antwort feststeht, kann sie als `ITSAppUsesNonExemptEncryption`
-   in `ios/App/App/Info.plist` hinterlegt werden, dann fragt Apple nicht mehr bei jedem Build.
-2. **Interne Tests:** *TestFlight → Internal Testing* → Gruppe anlegen, dich selbst hinzufügen. Auf dem iPhone die App
-   *TestFlight* installieren, Einladung annehmen, Kopfwetter installieren. Interne Tests brauchen kein Review.
-3. **Externe Tests** (bis zu 10.000 Personen per Link): erster Build pro Version geht durch ein kurzes Beta-Review.
-4. **App Store:** Version anlegen, Build auswählen, Store-Eintrag, Datenschutz-Angaben, Zugang für das Review –
-   siehe *In die Stores bringen* in `mobile/README.md` – und zur Prüfung einreichen.
+1. *TestFlight*: the build appears after 10–30 minutes. For the first build Apple asks about **export compliance
+   (encryption)**. Kopfwetter encrypts user data with standard algorithms (AES-256-GCM, Argon2id, HKDF, HMAC) and uses
+   HTTPS. How to classify this is a question of US export law; read Apple's explanations in the dialogue and answer
+   accordingly. Once the answer is settled, it can be stored as `ITSAppUsesNonExemptEncryption` in
+   `ios/App/App/Info.plist`, and Apple no longer asks for every build.
+2. **Internal tests:** *TestFlight → Internal Testing* → create a group and add yourself. Install the *TestFlight* app on the
+   iPhone, accept the invitation, install Kopfwetter. Internal tests need no review.
+3. **External tests** (up to 10,000 people via a link): the first build of each version goes through a short beta review.
+4. **App Store:** create the version, select the build, store listing, privacy details, access for the review (see *Getting
+   into the stores* in `mobile/README.md`) and submit for review.
 
-`CFBundleVersion` muss pro Version steigen. Ein neuer Tag mit höherer Nummer reicht; derselbe Tag kann nicht zweimal
-zu Apple hochgeladen werden.
+`CFBundleVersion` must go up with every version. A new tag with a higher number is enough; the same tag can't be uploaded
+to Apple twice.
 
-## 5. Einmal im Jahr
+## 5. Once a year
 
-- **Zertifikat** läuft nach einem Jahr ab. Dann `ios-release` schlägt mit einem Signaturfehler fehl: neuen
-  `KW_GITLAB_TOKEN` anlegen (Schritt 2), unter *Secure Files* die alten Dateien löschen, `ios-certs` erneut starten,
-  Token wieder entfernen. Bereits installierte App-Store-Versionen sind davon nicht betroffen.
-- **Apple Developer Program** und **GitLab for Open Source** verlängern. Ohne Apple-Mitgliedschaft verschwindet die App
-  aus dem Store; ohne GitLab-Programm stehen die macOS-Runner nicht mehr zur Verfügung.
+- The **certificate** expires after a year. `ios-release` then fails with a signing error: create a new `KW_GITLAB_TOKEN`
+  (step 2), delete the old files under *Secure Files*, start `ios-certs` again, remove the token. App Store versions already
+  installed are not affected.
+- Renew the **Apple Developer Program** and **GitLab for Open Source**. Without the Apple membership the app disappears from
+  the store; without the GitLab programme the macOS runners are no longer available.
 
-## 6. Fehlersuche
+## 6. Troubleshooting
 
-| Meldung im Job-Log | Ursache und Lösung |
+| Message in the job log | Cause and fix |
 |---|---|
-| Job `ios-…` bleibt lange auf *pending* | macOS-Maschinen sind knapp, Wartezeit ist normal. Nach einer Stunde abbrechen und neu starten. |
-| `ios-certs` / `ios-release` erscheint nicht | Variablen fehlen oder sind nicht *Protected*, oder der Branch/Tag ist nicht geschützt. |
-| `Authentication credentials are missing or invalid` | `ASC_KEY_CONTENT` nicht als Base64 eingetragen, oder Key ID/Issuer ID vertauscht. |
-| `Could not find App ID with bundle identifier` | Schritt 1.3 fehlt. |
-| `No matching profiles found` / `Could not find certificate` | `ios-certs` noch nicht gelaufen, oder Secure Files gelöscht. |
-| `Maximum number of certificates generated` | Im Developer-Portal unter *Certificates* alte Distribution-Zertifikate widerrufen, `ios-certs` neu starten. |
-| `401 Unauthorized` beim Speichern der Secure Files | `KW_GITLAB_TOKEN` fehlt, abgelaufen, ohne Scope `api` oder nicht Maintainer. |
-| `The bundle version must be higher than the previously uploaded version` | Höheren Tag setzen. |
-| `No suitable application records were found` | App in App Store Connect fehlt (Schritt 1.4) oder anderer Bundle Identifier. |
-| Swift- oder Capacitor-Fehler beim Kompilieren | Erst `ios-simulator` laufen lassen; `xcodebuild.log` aus den Artefakten zeigt die Stelle. |
+| Job `ios-…` stays on *pending* for a long time | macOS machines are scarce, waiting is normal. Cancel and restart after an hour. |
+| `ios-certs` / `ios-release` doesn't appear | Variables missing or not *Protected*, or the branch/tag isn't protected. |
+| `Authentication credentials are missing or invalid` | `ASC_KEY_CONTENT` not entered as Base64, or Key ID and Issuer ID swapped. |
+| `Could not find App ID with bundle identifier` | Step 1.3 is missing. |
+| `No matching profiles found` / `Could not find certificate` | `ios-certs` hasn't run yet, or Secure Files deleted. |
+| `Maximum number of certificates generated` | Revoke old distribution certificates in the developer portal under *Certificates*, restart `ios-certs`. |
+| `401 Unauthorized` when saving the Secure Files | `KW_GITLAB_TOKEN` missing, expired, without scope `api` or not Maintainer. |
+| `The bundle version must be higher than the previously uploaded version` | Set a higher tag. |
+| `No suitable application records were found` | App missing in App Store Connect (step 1.4) or different bundle identifier. |
+| Swift or Capacitor errors when compiling | Run `ios-simulator` first; `xcodebuild.log` from the artifacts shows where. |
 
-Kommst du nicht weiter: die letzten 50 Zeilen des Job-Logs genügen meist zur Diagnose.
+If you're stuck: the last 50 lines of the job log are usually enough for a diagnosis.
