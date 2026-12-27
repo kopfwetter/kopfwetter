@@ -17,7 +17,7 @@
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<!-- Startseite (vor der Anmeldung): Kopfbereich wie das LinkedIn-Titelbild -->
+<!-- Start page (before signing in): header area like the LinkedIn cover image -->
 <header class="hero" id="hero" hidden>
   <div class="hero-in">
     <div class="heat-hero" id="hero-heat" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
   </header>
   <div class="status" id="status" role="status">Lade …</div>
 
-  <!-- Nur in der App: Server wählen (eigener Kopfwetter-Server statt kopfwetter.app) -->
+  <!-- App only: choose a server (own Kopfwetter server instead of kopfwetter.app) -->
   <section class="card narrow server-box" id="server-box" hidden aria-labelledby="serverTitle">
     <div class="fhead"><h2 id="serverTitle" class="small-h">Server</h2><span class="small" id="server-current"></span>
       <button class="link" id="server-edit" type="button" aria-expanded="false" aria-controls="server-form">Ändern</button></div>
@@ -50,7 +50,7 @@
     </form>
   </section>
 
-  <!-- Registrierung -->
+  <!-- Registration -->
   <section class="card narrow" id="view-register" hidden aria-labelledby="regTitle">
     <h2 id="regTitle">Konto erstellen</h2>
 
@@ -99,7 +99,7 @@
     </div>
   </section>
 
-  <!-- Anmeldung -->
+  <!-- Sign-in -->
   <section class="card narrow" id="view-login" hidden aria-labelledby="loginTitle">
     <h2 id="loginTitle">Anmelden</h2>
     <form class="form" id="login-form">
@@ -116,7 +116,7 @@
     <p class="demo-hint" data-demo-link hidden>Erst einmal ansehen? <a class="demo-url" href="#">Demo ohne Anmeldung öffnen</a></p>
   </section>
 
-  <!-- Einwilligung aktualisiert -->
+  <!-- Consent updated -->
   <section class="card narrow" id="view-consent" hidden aria-labelledby="consentTitle">
     <h2 id="consentTitle">Einwilligung aktualisiert</h2>
     <p>Die Datenschutzerklärung wurde ergänzt: Neu sind der Krisenplan, Notizen für die nächste Sitzung und der Angst-Selbsttest (GAD-7). Damit weiterhin Einträge und Testergebnisse gespeichert werden dürfen, brauchen wir deine Einwilligung zur neuen Fassung.</p>
@@ -132,7 +132,7 @@
     </form>
   </section>
 
-  <!-- Passwort vergessen -->
+  <!-- Forgotten password -->
   <section class="card narrow" id="view-recover" hidden aria-labelledby="recoverTitle">
     <h2 id="recoverTitle">Passwort vergessen</h2>
     <form class="form" id="recover-form" autocomplete="off">
@@ -152,7 +152,7 @@
     </form>
   </section>
 
-  <!-- Gesperrt -->
+  <!-- Locked -->
   <section class="card narrow" id="view-lock" hidden aria-labelledby="lockTitle">
     <h2 id="lockTitle">Gesperrt</h2>
     <p class="small">Kopfwetter wurde gesperrt, damit niemand an einem unbeaufsichtigten Gerät mitliest. Du bist als <strong id="lock-user"></strong> angemeldet. Zum Entsperren reicht dein Passwort.</p>

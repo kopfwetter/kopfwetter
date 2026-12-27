@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Landingpage für kopfwetter.app: Funktionen, Sicherheit, Apps, Roadmap, Fragen. Die Web-App liegt unter WEB_URL (sonst /app).
+"""Landing page for kopfwetter.app: features, security, apps, roadmap, questions. The web app is at WEB_URL (otherwise /app).
 
-Serverseitig erzeugt, ohne JavaScript. Links zu Stores, Quellcode, Blog und Demo kommen aus der .env und
-erscheinen nur, wenn sie gesetzt sind (nie erfundene Adressen)."""
+Rendered on the server, without JavaScript. Links to stores, source code, blog and demo come from the .env and
+only appear if they are set (never made-up addresses)."""
 from __future__ import annotations
 
 import os
@@ -18,7 +18,7 @@ def _https(key: str) -> str:
 
 
 def _heat() -> str:
-    """Jahresübersicht als Beispielmuster (immer gleich): leerer Anfang, dann langsam besser werdende Wochen."""
+    """Year overview as a sample pattern (always the same): an empty start, then weeks that slowly get better."""
     seed, cells = 7, []
 
     def rnd():
@@ -35,7 +35,7 @@ def _heat() -> str:
     return "".join(cells)
 
 
-# Roadmap: (Status, Titel, Text). Status: done | doing | next
+# Roadmap: (status, title, text). Status: done | doing | next
 ROADMAP = {
     "de": [
         ("done", "Übersichtlichere Oberfläche",
@@ -214,11 +214,11 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
     app_url = escape(app_url)
     demo, blog, src = _https("DEMO_URL"), _https("BLOG_URL"), _https("SOURCE_URL")
     play, fdroid, appstore = _https("PLAY_URL"), _https("FDROID_URL"), _https("APPSTORE_URL")
-    # Android-APK: feste Adresse der neuesten Version auf der GitLab-Release-Seite (Job android-gitlab-release legt
-    # dafür den Link /kopfwetter.apk an). Ohne ANDROID_APK_URL aus SOURCE_URL abgeleitet, wenn das ein GitLab-Projekt ist.
+    # Android APK: fixed address of the latest version on the GitLab release page (the job android-gitlab-release creates
+    # the link /kopfwetter.apk for it). Without ANDROID_APK_URL derived from SOURCE_URL if that is a GitLab project.
     releases = _https("RELEASES_URL") or (src.rstrip("/") + "/-/releases" if "gitlab" in src else "")
     apk = _https("ANDROID_APK_URL") or (releases + "/permalink/latest/downloads/kopfwetter.apk" if releases else "")
-    alt_src = _https("ALTSTORE_SOURCE")            # URL der source.json → Link, der die Quelle in AltStore PAL öffnet
+    alt_src = _https("ALTSTORE_SOURCE")            # URL of source.json → link that opens the source in AltStore PAL
     altstore = "https://altstore.io/source/" + alt_src.split("://", 1)[1] if alt_src else ""
     ext = 'rel="noopener noreferrer"'
     e = escape
@@ -342,8 +342,8 @@ def landing_html(lang: str = "de", app_url: str = "/app") -> str:
 </html>"""
 
 
-# ---------------------------------------------------------------- Add-ons: Infoseiten (<name>.kopfwetter.app bzw. /addon/<name>)
-# Eingeschaltet werden Add-ons in der App; diese Seiten erklären nur, was sie tun. Schlüssel = Subdomain.
+# ---------------------------------------------------------------- Add-ons: info pages (<name>.kopfwetter.app or /addon/<name>)
+# Add-ons are switched on in the app; these pages only explain what they do. Key = subdomain.
 ADDON_INFO = {
     "gefuehle": {"k": "feel",
         "de": {"name": "Gefühle", "tagline": "Gefühle festhalten, wenn sie da sind.",
@@ -410,7 +410,7 @@ ADDON_INFO = {
                           "PDF report with trends, check-ins and the data of your other add-ons",
                           "Any time range you like",
                           "The report is created in your browser; no data goes to the server"]}},
-    # Geplant (noch nicht in der App): Infoseite ohne „Einschalten“, mit Hinweis auf die Roadmap
+    # Planned (not in the app yet): info page without a "switch on" button, with a pointer to the roadmap
     "journal": {"k": "journal", "planned": True,
         "de": {"name": "Journal", "tagline": "Ausführlich schreiben, was dich bewegt.",
                "lead": "Ein Tagebuch für das, was Skalen nicht zeigen: wie der Tag war, was dich beschäftigt, was schwer war und was trotzdem ging. Nur du kannst es lesen.",
@@ -494,7 +494,7 @@ def addon_html(slug: str, lang: str = "de", app_url: str = "/app") -> str:
     second = (f'<div><h2>{e(at["planned_h"])}</h2><p class="lead">{e(at["planned_text"])}</p></div>' if planned
               else f'<div><h2>{e(at["steps_h"])}</h2><ol class="addon-steps">{steps}</ol></div>')
     private = at["private_planned"] if planned else at["private"]
-    # Bildschirmfoto aus der Demo (nur fertige Add-ons): static/landing/addon-<name>-<sprache>.png
+    # Screenshot from the demo (finished add-ons only): static/landing/addon-<name>-<language>.png
     shot_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "landing", f"addon-{slug}-{lang}.png")
     shot = (f'<figure class="phone addon-shot"><img src="/static/landing/addon-{slug}-{lang}.png" alt="{e(at["shot_alt"].format(a["name"]))}" '
             f'width="390" loading="lazy"></figure>') if not planned and os.path.exists(shot_file) else ""

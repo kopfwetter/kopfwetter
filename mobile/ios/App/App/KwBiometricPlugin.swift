@@ -3,9 +3,9 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// Biometrisches Entsperren: Das Geheimnis der App (der Datenschlüssel) liegt in der Keychain, nur auf diesem Gerät
-/// (kein Backup, keine iCloud) und nur lesbar nach Face ID / Touch ID mit den aktuell angelernten Merkmalen
-/// (biometryCurrentSet: neue Fingerabdrücke oder ein neues Gesicht machen den Eintrag unbrauchbar).
+/// Biometric unlocking: the app's secret (the data key) is in the Keychain, on this device only
+/// (no backup, no iCloud) and only readable after Face ID / Touch ID with the currently enrolled biometrics
+/// (biometryCurrentSet: new fingerprints or a new face make the entry unusable).
 @objc(KwBiometricPlugin)
 public class KwBiometricPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "KwBiometricPlugin"
@@ -73,7 +73,7 @@ public class KwBiometricPlugin: CAPPlugin, CAPBridgedPlugin {
             var q = self.baseQuery
             q[kSecReturnData as String] = true
             q[kSecMatchLimit as String] = kSecMatchLimitOne
-            q[kSecUseAuthenticationContext as String] = ctx          // schon bestätigt: keine zweite Abfrage
+            q[kSecUseAuthenticationContext as String] = ctx          // already confirmed: no second prompt
             var out: AnyObject?
             let status = SecItemCopyMatching(q as CFDictionary, &out)
             switch status {
@@ -81,7 +81,7 @@ public class KwBiometricPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let d = out as? Data, let s = String(data: d, encoding: .utf8) else { call.reject("bad data", "LOAD_FAILED"); return }
                 call.resolve(["secret": s])
             case errSecItemNotFound, errSecAuthFailed:
-                SecItemDelete(self.baseQuery as CFDictionary)         // Biometrie wurde geändert
+                SecItemDelete(self.baseQuery as CFDictionary)         // biometrics have changed
                 call.reject("biometrics changed", "INVALIDATED")
             case errSecUserCanceled:
                 call.reject("canceled", "CANCELED")
@@ -96,7 +96,7 @@ public class KwBiometricPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
-    /// Gibt es einen Eintrag? Ohne Abfrage der Biometrie (interactionNotAllowed).
+    /// Is there an entry? Without a biometric prompt (interactionNotAllowed).
     private func exists() -> Bool {
         let ctx = LAContext()
         ctx.interactionNotAllowed = true

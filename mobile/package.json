@@ -2,7 +2,7 @@
   "name": "kopfwetter-app-mobile",
   "version": "1.0.0",
   "private": true,
-  "description": "iOS- und Android-App für Kopfwetter (Capacitor)",
+  "description": "iOS and Android app for Kopfwetter (Capacitor)",
   "type": "module",
   "scripts": {
     "build": "node scripts/build-www.mjs",

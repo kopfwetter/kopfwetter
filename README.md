@@ -346,7 +346,7 @@ cp .env .env.bak && cp data/kopfwetter-app.db data/vor-secret-wechsel.db    # ba
 #   APP_SECRET_PREVIOUS=<old value>
 #   APP_SECRET=<output of: openssl rand -hex 32>
 docker compose up -d --build && docker compose logs kopfwetter-app | tail
-#   -> "… TOTP-Geheimnis(se) auf den aktuellen Schlüssel umgestellt." (TOTP secret(s) moved to the current key)
+#   -> "… TOTP secret(s) switched to the current key."
 # Then remove APP_SECRET_PREVIOUS from .env and restart:
 docker compose up -d
 ```

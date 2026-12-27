@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keine Cloud-Sicherung und keine Geräteübertragung: Schlüssel und Token bleiben auf diesem Gerät. -->
+<!-- No cloud backup and no device transfer: keys and tokens stay on this device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

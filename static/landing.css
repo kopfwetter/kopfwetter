@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Torsten Albrecht */
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Landingpage (landing.py). Baut auf app.css auf: Farben, Schriften, Buttons, Jahresübersicht im Kopf. */
+/* Landing page (landing.py). Builds on app.css: colours, fonts, buttons, year overview in the header. */
 body.site { padding: 0; }
 .site main { display: block; }
 .site h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); margin: 0 0 14px; }

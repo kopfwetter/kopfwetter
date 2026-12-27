@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-// Version: aus der Pipeline (KW_VERSION_NAME/KW_VERSION_CODE, aus dem Tag berechnet), sonst aus mobile/version.properties
-// (gesetzt von mobile/scripts/release.sh; so baut auch F-Droid). Siehe docs/android-release.md.
+// Version: from the pipeline (KW_VERSION_NAME/KW_VERSION_CODE, computed from the tag), otherwise from mobile/version.properties
+// (set by mobile/scripts/release.sh; F-Droid builds the same way). See docs/android-release.md.
 def kwProps = new Properties()
 def kwPropsFile = rootProject.file("../version.properties")
 if (kwPropsFile.exists()) kwPropsFile.withInputStream { kwProps.load(it) }
@@ -24,8 +24,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Signatur für Release-Builds: Pfad und Passwörter kommen aus Umgebungsvariablen (lokal oder als
-    // GitLab-CI/CD-Variablen), nie aus dem Repository. Ohne KW_KEYSTORE_FILE bleibt der Release-Build unsigniert.
+    // Signature for release builds: path and passwords come from environment variables (local or as
+    // GitLab CI/CD variables), never from the repository. Without KW_KEYSTORE_FILE the release build stays unsigned.
     signingConfigs {
         release {
             def ks = System.getenv("KW_KEYSTORE_FILE")
@@ -37,8 +37,8 @@ android {
             }
         }
     }
-    // Reproducible Builds (F-Droid baut dieselbe APK nach und übernimmt deine Signatur):
-    // keine verschlüsselten Abhängigkeitsdaten im APK, keine Git-Infos im APK.
+    // Reproducible builds (F-Droid rebuilds the same APK and takes over your signature):
+    // no encrypted dependency data in the APK, no Git information in the APK.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = true
@@ -52,9 +52,9 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
-        // Kopfwetter Labs: eigene App (app.kopfwetter.labs) neben der normalen, mit eingeschalteten Testfunktionen.
-        // Name und Icon aus src/labs/res. Wird nur vom CI-Job android-labs gebaut (./gradlew assembleLabs),
-        // nie veröffentlicht. Release-Build, F-Droid und Reproducible Builds bleiben davon unberührt.
+        // Kopfwetter Labs: a separate app (app.kopfwetter.labs) next to the normal one, with the test features switched on.
+        // Name and icon from src/labs/res. Only built by the CI job android-labs (./gradlew assembleLabs),
+        // never published. The release build, F-Droid and reproducible builds are not affected.
         labs {
             initWith release
             applicationIdSuffix ".labs"
@@ -74,7 +74,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation "androidx.biometric:biometric:$androidxBiometricVersion"   // biometrisches Entsperren (BiometricKeyPlugin)
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"   // biometric unlocking (BiometricKeyPlugin)
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
@@ -84,9 +84,9 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-// Kein Google-Services-Plugin: Kopfwetter nutzt weder Firebase noch Play Services (Voraussetzung für F-Droid).
+// No Google Services plugin: Kopfwetter uses neither Firebase nor Play Services (a requirement for F-Droid).
 
-// Reproducible Builds: Baseline-Profile (assets/dexopt) sind nicht in jeder Umgebung bytegleich, daher aus.
+// Reproducible builds: baseline profiles (assets/dexopt) are not byte-identical in every environment, so they are off.
 tasks.whenTaskAdded { task ->
     if (task.name.contains("ArtProfile")) { task.enabled = false }
 }

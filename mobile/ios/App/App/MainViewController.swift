@@ -1,7 +1,7 @@
 import Capacitor
 import UIKit
 
-/// Registriert die eigenen Plugins der App (Capacitor findet Plugins im App-Target nicht von selbst).
+/// Registers the app's own plugins (Capacitor does not find plugins in the app target by itself).
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(KwBiometricPlugin())

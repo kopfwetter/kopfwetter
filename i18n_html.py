@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Erzeugt die englische index.html aus der deutschen: Textstücke zwischen Tags und einige Attribute
-werden über i18n/en-html.json ersetzt (Schlüssel = Text mit zusammengefassten Leerzeichen).
-Die gleiche Logik steckt in mobile/scripts/build-www.mjs für die Apps."""
+"""Creates the English index.html from the German one: pieces of text between tags and some attributes
+are replaced using i18n/en-html.json (key = text with collapsed whitespace).
+The same logic is in mobile/scripts/build-www.mjs for the apps."""
 import json
 import os
 import re
@@ -18,7 +18,7 @@ def load(lang: str) -> dict:
 
 
 def translate_html(src: str, table: dict, lang: str) -> tuple[str, list[str]]:
-    """Gibt (übersetztes HTML, nicht übersetzte deutsche Textstücke) zurück."""
+    """Returns (translated HTML, untranslated German pieces of text)."""
     out, missing, skip = [], [], 0
     for part in re.split(r"(<[^>]+>)", src):
         if part.startswith("<"):

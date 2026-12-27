@@ -35,7 +35,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Erinnerungen kommen mit wenigen Minuten Spielraum; exakte Wecker braucht Kopfwetter nicht
-         (das Plugin local-notifications würde die Berechtigung sonst anfordern) -->
+    <!-- Reminders arrive within a few minutes of the set time; Kopfwetter does not need exact alarms
+         (otherwise the local-notifications plugin would request the permission) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

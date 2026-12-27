@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Erzeugt Testvektoren für die Schlüsselhierarchie (docs/CRYPTO.md) unabhängig vom JavaScript-Code.
+"""Creates test vectors for the key hierarchy (docs/CRYPTO.md) independently of the JavaScript code.
 
-Aufruf:  python3 tests/vectors/generate.py > tests/vectors/vectors.json
-Prüfen:  node tests/vectors/check.mjs   (WebCrypto und noble-Ersatz müssen dieselben Werte liefern)
+Usage:  python3 tests/vectors/generate.py > tests/vectors/vectors.json
+Check:  node tests/vectors/check.mjs   (WebCrypto and the noble replacement must give the same values)
 """
 import base64, json, unicodedata
 from cryptography.hazmat.primitives import hashes
@@ -19,7 +19,7 @@ seq = lambda start, n: bytes((start + i) % 256 for i in range(n))
 
 
 def hkdf(ikm: bytes, info: str) -> bytes:
-    # WebCrypto-HKDF mit leerem Salt = RFC 5869 mit Salt aus 32 Nullbytes
+    # WebCrypto HKDF with an empty salt = RFC 5869 with a salt of 32 zero bytes
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=b"", info=info.encode()).derive(ikm)
 
 
@@ -35,7 +35,7 @@ def main():
     m, t, p = 65536, 3, 1
     master = hash_secret_raw(pw, salt, time_cost=t, memory_cost=m, parallelism=p, hash_len=32, type=Type.ID)
     auth, kek = (hkdf(master, i) for i in ("kopfwetter-app/auth/v1", "kopfwetter-app/kek/v1"))
-    iterations = 600_000   # v1-Konten, nur noch für die Anmeldung vor der Umstellung
+    iterations = 600_000   # v1 accounts, only needed to sign in before the migration
     master_v1 = PBKDF2HMAC(hashes.SHA256(), 32, salt, iterations).derive(pw)
 
     dek, dek_iv = seq(0x20, 32), seq(0xA0, 12)
@@ -46,7 +46,7 @@ def main():
     rk_iv = seq(0xB0, 12)
     rk_wrapped = AESGCM(rk_kek).encrypt(rk_iv, dek, b"kopfwetter-app/dek/v1")
 
-    # Datensatz: Kennung = HMAC(idKey, Art:Schlüssel)[:16], Klartext mit Leerzeichen auf 256 Byte aufgefüllt
+    # Record: identifier = HMAC(idKey, kind:key)[:16], plaintext padded with spaces to 256 bytes
     id_key = hkdf(dek, "kopfwetter-app/record-id/v1")
     h = chmac.HMAC(id_key, hashes.SHA256()); h.update(b"entry:2026-11-04"); rid = h.finalize()[:16].hex()
     body = json.dumps({"k": "entry", "key": "2026-11-04", "d": {"mood": 3, "note": "Spaziergang"}}, separators=(",", ":"), ensure_ascii=False).encode()

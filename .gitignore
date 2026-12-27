@@ -1,4 +1,4 @@
-# Geheimnisse und Nutzerdaten – niemals committen
+# Secrets and user data – never commit
 .env
 .env.*
 !.env.example
@@ -41,7 +41,7 @@ keystore.properties
 .vscode/
 *.swp
 
-# von "npx cap sync" erzeugt
+# created by "npx cap sync"
 mobile/android/app/src/main/assets/public/
 mobile/android/app/src/main/assets/capacitor.config.json
 mobile/android/app/src/main/assets/capacitor.plugins.json

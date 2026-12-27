@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""APP_SECRET-Wechsel über APP_SECRET_PREVIOUS und Abweisen von Datenbanken älterer Versionen.
+"""Changing APP_SECRET via APP_SECRET_PREVIOUS and rejecting databases of older versions.
 
-Jeder Schritt läuft in einem eigenen Prozess, weil app.py seine Konfiguration beim Import liest.
+Every step runs in its own process because app.py reads its configuration on import.
 """
 import json, os, secrets, sqlite3, subprocess, sys, tempfile, textwrap
 
@@ -53,14 +53,14 @@ def test_secret_rotation_keeps_2fa():
     a, b, c = (secrets.token_hex(32) for _ in range(3))
     st = last(run({"APP_SECRET": a, "DB_PATH": db}, "register"))
 
-    # Neues Secret, altes als PREVIOUS: alles wird umgeschlüsselt, Login klappt
+    # New secret, old one as PREVIOUS: everything is re-encrypted, login works
     p = run({"APP_SECRET": b, "APP_SECRET_PREVIOUS": a, "DB_PATH": db}, "login", st)
-    assert last(p) == {"status": 200} and "umgestellt" in p.stdout
+    assert last(p) == {"status": 200} and "switched" in p.stdout
 
-    # Ohne PREVIOUS: das alte Secret wird nicht mehr gebraucht
+    # Without PREVIOUS: the old secret is no longer needed
     assert last(run({"APP_SECRET": b, "DB_PATH": db}, "check", st)) == {"ok": True, "primary": True}
 
-    # Falsches Secret: Start bricht ab und ändert nichts
+    # Wrong secret: the start aborts and changes nothing
     before = open(db, "rb").read()
     p = run({"APP_SECRET": c, "DB_PATH": db}, "check", st)
     assert p.returncode != 0 and "APP_SECRET_PREVIOUS" in (p.stderr + p.stdout)
@@ -70,11 +70,11 @@ def test_secret_rotation_keeps_2fa():
 def test_database_of_older_version_is_rejected_unchanged():
     d = tempfile.mkdtemp()
     db = os.path.join(d, "kopfwetter-app.db")
-    con = sqlite3.connect(db)  # Datenbank wie aus der Version vor 11/2026: Tabellen, aber keine Protokollkennung
+    con = sqlite3.connect(db)  # database as in the version before 11/2026: tables, but no protocol identifier
     con.executescript("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO meta VALUES ('schema', '3');"
                       "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT);")
     con.commit(); con.close()
     before = open(db, "rb").read()
     p = run({"APP_SECRET": secrets.token_hex(32), "DB_PATH": db}, "check", {})
-    assert p.returncode != 0 and "Export" in (p.stderr + p.stdout)
+    assert p.returncode != 0 and "export" in (p.stderr + p.stdout)
     assert open(db, "rb").read() == before

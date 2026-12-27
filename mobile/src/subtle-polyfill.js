@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Torsten Albrecht
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Ersatz für die Teile von WebCrypto (crypto.subtle), die die App nutzt – nur falls das WebView sie nicht anbietet
-// (z. B. ältere iOS-Versionen unter capacitor://localhost). Gleiche Verfahren und Formate wie WebCrypto:
-// PBKDF2-SHA256, HKDF-SHA256, HMAC-SHA256, AES-256-GCM (Tag angehängt). Grundlage: @noble/hashes und @noble/ciphers (auditiert).
+// Replacement for the parts of WebCrypto (crypto.subtle) that the app uses – only in case the WebView does not offer them
+// (e.g. older iOS versions under capacitor://localhost). Same algorithms and formats as WebCrypto:
+// PBKDF2-SHA256, HKDF-SHA256, HMAC-SHA256, AES-256-GCM (tag appended). Based on @noble/hashes and @noble/ciphers (audited).
 import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";

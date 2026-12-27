@@ -1,16 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Datenschutzerklärung und Impressum – serverseitig aus den Angaben in der .env erzeugt.
+"""Privacy policy and legal notice – created on the server from the details in the .env.
 
-Kein Rechtsrat: Die Texte sind eine sorgfältige Vorlage für dieses konkrete Projekt (privat betrieben,
-Ende-zu-Ende verschlüsselt, Registrierung mit Freigabe). Prüfe sie vor dem Livegang.
+Not legal advice: the texts are a careful template for this particular project (run privately,
+end-to-end encrypted, registration with approval). Check them before going live.
 """
 from __future__ import annotations
 
 import os
 from html import escape
 
-PRIVACY_VERSION = "2026-11-04"  # bei inhaltlichen Änderungen erhöhen; wird bei der Einwilligung gespeichert
+PRIVACY_VERSION = "2026-11-04"  # raise it when the content changes; is stored with the consent
 
 env = os.environ.get
 
@@ -282,7 +282,7 @@ def privacy_html(lang: str = "de") -> str:
     return _page("Datenschutzerklärung", c["site_name"], body)
 
 
-# ---------------------------------------------------------------- Englische Fassung (Übersetzung, maßgeblich ist Deutsch)
+# ---------------------------------------------------------------- English version (translation, the German one is authoritative)
 def _imprint_en(c) -> str:
     body = f"""
     {TRANSLATION_NOTE}

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<!-- Nur für den Build-Typ „labs“ (Kopfwetter Labs, app.kopfwetter.labs): überschreibt den Namen aus src/main. -->
+<!-- Only for the build type "labs" (Kopfwetter Labs, app.kopfwetter.labs): overrides the name from src/main. -->
 <resources>
     <string name="app_name">Kopfwetter Labs</string>
     <string name="title_activity_main">Kopfwetter Labs</string>

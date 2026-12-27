@@ -1,16 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Kopfwetter (Stimmungstagebuch) – selbst gehostet, mehrere Konten, 2-Faktor-Login, Ende-zu-Ende-Verschlüsselung.
+"""Kopfwetter (mood diary) – self-hosted, multiple accounts, two-factor login, end-to-end encryption.
 
-Schlüssel (auf dem Gerät, siehe static/app.js und docs/CRYPTO.md), pro Konto:
-    master  = PBKDF2-SHA256(Passwort, Salt des Kontos, 600 000 Runden)
-    authKey = HKDF(master, "kopfwetter-app/auth/v1") -> geht an den Server, dort nur als Argon2id-Hash
-    KEK     = HKDF(master, "kopfwetter-app/kek/v1")  -> packt den zufälligen Datenschlüssel (DEK) ein
-    DEK     = 32 Zufallsbytes, AES-256-GCM für alle Inhalte; der Server speichert ihn nur eingepackt
+Keys (on the device, see static/app.js and docs/CRYPTO.md), per account:
+    master  = PBKDF2-SHA256(password, salt of the account, 600 000 rounds)
+    authKey = HKDF(master, "kopfwetter-app/auth/v1") -> goes to the server, stored there only as an Argon2id hash
+    KEK     = HKDF(master, "kopfwetter-app/kek/v1")  -> wraps the random data key (DEK)
+    DEK     = 32 random bytes, AES-256-GCM for all content; the server only stores it wrapped
 
-Der Server – und damit auch Admins – kennt weder Passwörter noch Klartext-Einträge.
-Registrierung: Benutzername + Passwort + Pflicht-2FA. Neue Konten sind (standardmäßig) erst nach Freigabe
-durch einen Admin nutzbar. Das erste Konto wird mit SETUP_TOKEN angelegt und ist Admin.
+The server – and therefore admins too – knows neither passwords nor plaintext entries.
+Registration: username + password + mandatory 2FA. New accounts can (by default) only be used after approval
+by an admin. The first account is created with SETUP_TOKEN and is an admin.
 """
 from __future__ import annotations
 
@@ -46,12 +46,12 @@ import i18n_html
 import landing
 import legal
 
-# ---------------------------------------------------------------- Konfiguration
+# ---------------------------------------------------------------- Configuration
 env = os.environ.get
 DB_PATH = env("DB_PATH", "/data/kopfwetter-app.db")
 APP_SECRET = env("APP_SECRET", "")
-# Nur während eines Schlüsselwechsels setzen: das bisherige APP_SECRET. Beim Start werden alle TOTP-Geheimnisse
-# auf das neue APP_SECRET umgeschlüsselt, danach kann die Zeile wieder aus der .env entfernt werden.
+# Only set this during a key change: the previous APP_SECRET. On start all TOTP secrets are re-encrypted
+# with the new APP_SECRET, after that the line can be removed from the .env again.
 APP_SECRET_PREVIOUS = env("APP_SECRET_PREVIOUS", "")
 SETUP_TOKEN = env("SETUP_TOKEN", "")
 COOKIE_SECURE = env("COOKIE_SECURE", "1") != "0"
@@ -66,21 +66,21 @@ TRUSTED_IP_HEADER = env("TRUSTED_IP_HEADER", "cf-connecting-ip").lower()
 PRIVACY_URL = env("PRIVACY_URL", "/datenschutz")
 IMPRINT_URL = env("IMPRINT_URL", "/impressum")
 BLOG_URL = env("BLOG_URL", "")
-DEMO_URL = env("DEMO_URL", "")   # echte Instanz: Link zur Demo, z. B. https://demo.kopfwetter.app
-APP_URL = env("APP_URL", "")     # Demo-Instanz: Link zurück zur echten App, z. B. https://kopfwetter.app
-# Eigene Adresse für die Web-App, z. B. https://web.kopfwetter.app (gleicher Container, im Tunnel auf denselben Dienst zeigen).
-# Dort zeigt / die App; auf allen anderen Adressen zeigt / die Landingpage und /app leitet zur Web-Adresse um.
-# Ohne WEB_URL liegt die App unter /app.
+DEMO_URL = env("DEMO_URL", "")   # real instance: link to the demo, e.g. https://demo.kopfwetter.app
+APP_URL = env("APP_URL", "")     # demo instance: link back to the real app, e.g. https://kopfwetter.app
+# Separate address for the web app, e.g. https://web.kopfwetter.app (same container, point it to the same service in the tunnel).
+# There / shows the app; at all other addresses / shows the landing page and /app redirects to the web address.
+# Without WEB_URL the app is at /app.
 WEB_URL = env("WEB_URL", "").strip().rstrip("/")
 WEB_HOST = urlparse(WEB_URL).netloc.lower() if WEB_URL.startswith("https://") else ""
 SITE_URL = env("SITE_URL", "").strip().rstrip("/")
-# Infoseiten der Add-ons auf eigenen Subdomains, z. B. ADDON_DOMAIN=kopfwetter.app -> gefuehle.kopfwetter.app.
-# Ohne ADDON_DOMAIN liegen sie unter /addon/<name>.
-ADDON_DOMAIN = env("ADDON_DOMAIN", "").strip().lower().strip(".")   # Landingpage für den Link „Über Kopfwetter“, z. B. https://kopfwetter.app
+# Info pages of the add-ons on their own subdomains, e.g. ADDON_DOMAIN=kopfwetter.app -> gefuehle.kopfwetter.app.
+# Without ADDON_DOMAIN they are at /addon/<name>.
+ADDON_DOMAIN = env("ADDON_DOMAIN", "").strip().lower().strip(".")   # Landing page for the link "About Kopfwetter" („Über Kopfwetter“), e.g. https://kopfwetter.app
 NATIVE_ORIGINS = [o.strip() for o in env("NATIVE_ORIGINS", "capacitor://localhost,https://localhost").split(",") if o.strip()]
 NATIVE_SESSION_HOURS = int(env("NATIVE_SESSION_HOURS", "168"))
-# Demo-Instanz: jeder Besucher bekommt ein eigenes Wegwerf-Konto ohne Anmeldung, das nach DEMO_HOURS gelöscht wird.
-# Nur auf einer eigenen Instanz mit eigener Datenbank betreiben, nie zusammen mit echten Konten.
+# Demo instance: every visitor gets their own throwaway account without signing in, which is deleted after DEMO_HOURS.
+# Only run it on a separate instance with its own database, never together with real accounts.
 DEMO_MODE = env("DEMO_MODE", "0") == "1"
 DEMO_HOURS = int(env("DEMO_HOURS", "24"))
 DEMO_MAX = int(env("DEMO_MAX", "200"))
@@ -91,34 +91,34 @@ MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 COOKIE = "__Host-kopfwetter-app" if COOKIE_SECURE else "kopfwetter-app"
 CSRF_HEADER = "kopfwetter-app"
-# Kennung des Protokolls (Schlüsselableitung, Formate). Datenbanken älterer Versionen haben keine und werden abgewiesen.
+# Identifier of the protocol (key derivation, formats). Databases of older versions have none and are rejected.
 PROTOCOL = "kopfwetter-app/v2"
-PROTOCOL_V1 = "kopfwetter-app/v1"   # wird beim Start auf v2 gehoben; Inhalte stellt der Browser beim nächsten Login um
-# Schlüsselableitung aus dem Passwort (im Browser). Neue Passwörter bekommen immer KDF_DEFAULT.
+PROTOCOL_V1 = "kopfwetter-app/v1"   # is raised to v2 on start; the browser converts the contents at the next login
+# Key derivation from the password (in the browser). New passwords always get KDF_DEFAULT.
 KDF_DEFAULT = {"alg": "argon2id", "m": 65536, "t": 3, "p": 1}
 KDF_V1 = {"alg": "pbkdf2-sha256", "i": 600_000}
 USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 USERNAME_HINT = "Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich und Bindestrich."
 
 if len(APP_SECRET) < 32:
-    sys.exit("APP_SECRET fehlt oder ist kürzer als 32 Zeichen. Erzeugen mit: openssl rand -hex 32")
+    sys.exit("APP_SECRET is missing or shorter than 32 characters. Create it with: openssl rand -hex 32")
 
 if APP_SECRET_PREVIOUS and APP_SECRET_PREVIOUS == APP_SECRET:
-    sys.exit("APP_SECRET_PREVIOUS ist gleich APP_SECRET. Erzeuge ein neues APP_SECRET: openssl rand -hex 32")
+    sys.exit("APP_SECRET_PREVIOUS is the same as APP_SECRET. Create a new APP_SECRET: openssl rand -hex 32")
 
 
 def _totp_key(prefix: bytes, secret: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(prefix + secret.encode()).digest()))
 
 
-# Verschlüsselt die TOTP-Geheimnisse in der Datenbank. Der erste Schlüssel verschlüsselt, beide entschlüsseln.
+# Encrypts the TOTP secrets in the database. The first key encrypts, both decrypt.
 _totp_primary = _totp_key(b"kopfwetter-app/totp/v1:", APP_SECRET)
 _fernet = MultiFernet([_totp_primary] + ([_totp_key(b"kopfwetter-app/totp/v1:", APP_SECRET_PREVIOUS)] if APP_SECRET_PREVIOUS else []))
 _ph = PasswordHasher()  # Argon2id, 64 MiB, t=3
-_DUMMY_HASH = _ph.hash(secrets.token_bytes(32))  # gleiche Rechenzeit für unbekannte Benutzernamen
+_DUMMY_HASH = _ph.hash(secrets.token_bytes(32))  # same computing time for unknown usernames
 
 
-# ---------------------------------------------------------------- Datenbank
+# ---------------------------------------------------------------- Database
 @contextmanager
 def db():
     con = sqlite3.connect(DB_PATH, timeout=10)
@@ -209,51 +209,51 @@ CREATE TABLE IF NOT EXISTS records (
 
 
 def rotate_totp_secrets(con) -> int:
-    """Schlüsselt alle TOTP-Geheimnisse auf den aktuellen Schlüssel um. Bricht ab, wenn eines nicht lesbar ist."""
+    """Re-encrypts all TOTP secrets with the current key. Aborts if one of them can't be read."""
     rows = [("users", "id", r["id"], r["totp_secret"]) for r in con.execute("SELECT id, totp_secret FROM users")]
     rows += [("registrations", "token_hash", r["token_hash"], r["totp_secret"]) for r in con.execute("SELECT token_hash, totp_secret FROM registrations")]
     changed = 0
     for table, key, ident, token in rows:
         try:
             _totp_primary.decrypt(token.encode())
-            continue  # schon mit dem aktuellen Schlüssel
+            continue  # already uses the current key
         except InvalidToken:
             pass
         try:
             new = _fernet.rotate(token.encode()).decode()
         except InvalidToken:
-            sys.exit("Ein TOTP-Geheimnis lässt sich weder mit APP_SECRET noch mit APP_SECRET_PREVIOUS lesen. "
-                     "Ist APP_SECRET_PREVIOUS das bisherige APP_SECRET? Es wurde nichts geändert.")
+            sys.exit("A TOTP secret can be read neither with APP_SECRET nor with APP_SECRET_PREVIOUS. "
+                     "Is APP_SECRET_PREVIOUS the previous APP_SECRET? Nothing was changed.")
         con.execute(f"UPDATE {table} SET totp_secret=? WHERE {key}=?", (new, ident))
         changed += 1
     return changed
 
 
-OLD_DB_HINT = ("Diese Datenbank stammt aus einer Version vor 11/2026 (Kennungen „stimmung/…“). "
-               "Sie lässt sich mit dieser Version nicht öffnen. Umzug: in der alten Version unter Sicherheit "
-               "„Alles exportieren (JSON)“, hier ein neues Konto anlegen und die Datei importieren (README, „Umzug per Export“).")
+OLD_DB_HINT = ("This database comes from a version before 11/2026 (identifiers \"stimmung/…\"). "
+               "It can't be opened with this version. To move: in the old version under „Sicherheit“ choose "
+               "„Alles exportieren (JSON)“, create a new account here and import the file (README, \"Moving via export\").")
 
 
 def check_data_dir():
-    """Klare Meldung statt Traceback, wenn der Datenordner fehlt oder nicht beschreibbar ist (häufig nach einem Umzug)."""
+    """Clear message instead of a traceback if the data folder is missing or not writable (common after a move)."""
     d = os.path.dirname(os.path.abspath(DB_PATH))
     try:
         os.makedirs(d, exist_ok=True)
     except OSError as e:
-        sys.exit(f"Datenordner {d} lässt sich nicht anlegen: {e.strerror}.")
+        sys.exit(f"Data folder {d} can't be created: {e.strerror}.")
     target = DB_PATH if os.path.exists(DB_PATH) else d
     if not os.access(target, os.W_OK) or not os.access(d, os.W_OK | os.X_OK):
         st = os.stat(target)
-        sys.exit(f"Keine Schreibrechte auf {target} (gehört UID {st.st_uid}, die App läuft als UID {os.getuid()}). "
-                 f"Auf dem Server im App-Verzeichnis: sudo chown -R {os.getuid()}:{os.getgid()} data "
-                 "– bei Podman rootless stattdessen ./data:/data:U in compose.yaml.")
+        sys.exit(f"No write permission on {target} (owned by UID {st.st_uid}, the app runs as UID {os.getuid()}). "
+                 f"On the server in the app directory: sudo chown -R {os.getuid()}:{os.getgid()} data "
+                 "– with rootless Podman use ./data:/data:U in compose.yaml instead.")
 
 
 LEGACY_TABLES = ("entries", "assessments", "items")
 
 
 def drop_empty_legacy_tables(con):
-    """Löscht die v1-Tabellen, sobald kein Konto mehr Daten darin hat."""
+    """Deletes the v1 tables as soon as no account has data in them any more."""
     for t in LEGACY_TABLES:
         if table_exists(con, t) and not con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone():
             con.execute(f"DROP TABLE {t}")
@@ -264,38 +264,38 @@ def init_db():
     with db() as con:
         if table_exists(con, "users") or table_exists(con, "entries"):
             if not table_exists(con, "meta") or mget(con, "protocol") not in (PROTOCOL, PROTOCOL_V1):
-                sys.exit(OLD_DB_HINT)   # vor jeder Änderung an der Datei
+                sys.exit(OLD_DB_HINT)   # before any change to the file
         con.execute("PRAGMA journal_mode=WAL")
         if DEMO_MODE and table_exists(con, "users") and con.execute(
                 "SELECT 1 FROM users WHERE username NOT LIKE 'demo-%'").fetchone():
-            sys.exit("DEMO_MODE=1, aber die Datenbank enthält echte Konten. Die Demo braucht eine eigene, leere Datenbank, "
-                     "weil sie Konten automatisch löscht.")
+            sys.exit("DEMO_MODE=1, but the database contains real accounts. The demo needs its own, empty database "
+                     "because it deletes accounts automatically.")
         upgrade_v1 = mget(con, "protocol") == PROTOCOL_V1 if table_exists(con, "meta") else False
         con.executescript(SCHEMA)
         if upgrade_v1:
-            # v1 -> v2: Konten behalten ihre PBKDF2-Ableitung bis zum nächsten Login. Die alten Tabellen bleiben,
-            # bis der Browser jedes Konto umgestellt hat (/api/legacy), und werden dann gelöscht.
+            # v1 -> v2: accounts keep their PBKDF2 derivation until the next login. The old tables stay
+            # until the browser has converted every account (/api/legacy), and are then deleted.
             if "kdf" not in [r[1] for r in con.execute("PRAGMA table_info(users)")]:
                 con.execute("ALTER TABLE users ADD COLUMN kdf TEXT")
             con.execute("UPDATE users SET kdf=? WHERE kdf IS NULL", (json.dumps(KDF_V1),))
             mset(con, "protocol", PROTOCOL)
-            print("Datenbank auf Protokoll v2 gehoben. Inhalte werden beim nächsten Login im Browser umgestellt.", flush=True)
+            print("Database raised to protocol v2. Contents are converted in the browser at the next login.", flush=True)
         drop_empty_legacy_tables(con)
         if mget(con, "protocol") is None:
             mset(con, "protocol", PROTOCOL)
             if os.path.exists(os.path.join(os.path.dirname(DB_PATH) or ".", "stimmung.db")):
-                print("Hinweis: Neben der neuen Datenbank liegt eine alte stimmung.db. Sie wird nicht verwendet. " + OLD_DB_HINT, flush=True)
+                print("Note: there is an old stimmung.db next to the new database. It is not used. " + OLD_DB_HINT, flush=True)
         n = rotate_totp_secrets(con)
         if n:
-            print(f"{n} TOTP-Geheimnis(se) auf den aktuellen Schlüssel umgestellt.", flush=True)
+            print(f"{n} TOTP secret(s) switched to the current key.", flush=True)
         if APP_SECRET_PREVIOUS:
-            print("APP_SECRET-Wechsel abgeschlossen. Entferne APP_SECRET_PREVIOUS jetzt aus der .env und starte neu.", flush=True)
+            print("APP_SECRET change finished. Now remove APP_SECRET_PREVIOUS from the .env and restart.", flush=True)
     gaps = legal.missing()
     if gaps:
-        print("Hinweis: Für Impressum und Datenschutzerklärung fehlen in der .env: " + ", ".join(gaps), flush=True)
+        print("Note: missing in the .env for the legal notice and privacy policy: " + ", ".join(gaps), flush=True)
 
 
-# ---------------------------------------------------------------- Schutz vor Massenanfragen
+# ---------------------------------------------------------------- Protection against mass requests
 class Limiter:
     def __init__(self):
         self.hits: dict[str, deque] = defaultdict(deque)
@@ -308,7 +308,7 @@ class Limiter:
         if len(q) >= limit:
             return False
         q.append(t)
-        if len(self.hits) > 10_000:  # Speicher begrenzen
+        if len(self.hits) > 10_000:  # limit memory
             for k in [k for k, v in self.hits.items() if not v][:5000]:
                 del self.hits[k]
         return True
@@ -328,7 +328,7 @@ def rate_limit(request: Request, bucket: str, limit: int, window: int, text: str
         raise HTTPException(429, text)
 
 
-# ---------------------------------------------------------------- Bausteine
+# ---------------------------------------------------------------- Building blocks
 def sha(s: str) -> str:
     return hashlib.sha256(s.encode()).hexdigest()
 
@@ -339,7 +339,7 @@ def norm_username(u: str) -> Optional[str]:
 
 
 def derived_salt(username: str) -> str:
-    """Salt für neue/unbekannte Namen. Bekannte und unbekannte Namen sehen gleich aus (kein Ausforschen)."""
+    """Salt for new/unknown names. Known and unknown names look the same (no probing)."""
     return base64.b64encode(hmac.new(APP_SECRET.encode(), b"salt:" + username.encode(), hashlib.sha256).digest()[:16]).decode()
 
 
@@ -374,9 +374,9 @@ def totp_step(secret: str, code: str, last_step: int) -> Optional[int]:
         return None
     totp = pyotp.TOTP(secret)
     step = now() // 30
-    for s in (step - 1, step, step + 1):  # ±30 s Uhrabweichung
+    for s in (step - 1, step, step + 1):  # ±30 s clock deviation
         if s > last_step and hmac.compare_digest(totp.at(s * 30), code):
-            return s  # derselbe Code funktioniert kein zweites Mal
+            return s  # the same code does not work a second time
     return None
 
 
@@ -389,7 +389,7 @@ def make_recovery_codes() -> tuple[list[str], str]:
 
 
 def check_second_factor(con, user, code: str) -> tuple[bool, Optional[int]]:
-    """Prüft TOTP oder Wiederherstellungscode und verbraucht ihn. -> (ok, verbleibende Codes oder None)"""
+    """Checks a TOTP or recovery code and uses it up. -> (ok, remaining codes or None)"""
     step = totp_step(dec_secret(user["totp_secret"]), code, user["totp_last_step"])
     if step is not None:
         con.execute("UPDATE users SET totp_last_step=? WHERE id=?", (step, user["id"]))
@@ -419,7 +419,7 @@ def record_fail(con, user_id: int):
         con.execute("UPDATE users SET fail_count=0, locked_until=? WHERE id=?", (now() + LOCK_SECONDS, user_id))
     else:
         con.execute("UPDATE users SET fail_count=? WHERE id=?", (n, user_id))
-    con.commit()  # Fehlversuch bleibt gezählt, auch wenn danach eine Exception kommt
+    con.commit()  # the failed attempt stays counted even if an exception follows
 
 
 def qr_data_uri(text: str) -> str:
@@ -434,13 +434,13 @@ def otpauth_uri(secret: str, username: str) -> str:
 
 
 def is_native(request: Request) -> bool:
-    """Anfrage aus der iOS-/Android-App (Capacitor). Die App nutzt Bearer-Tokens statt Cookies."""
+    """Request from the iOS/Android app (Capacitor). The app uses bearer tokens instead of cookies."""
     origin = request.headers.get("origin")
     return request.headers.get("x-client") == "native" and (origin is None or origin in NATIVE_ORIGINS)
 
 
 def new_session(con, request: Request, response: Response, user_id: int) -> Optional[str]:
-    """Legt eine Sitzung an. Web: HttpOnly-Cookie. App: Token in der Antwort (liegt in Keychain/Keystore)."""
+    """Creates a session. Web: HttpOnly cookie. App: token in the response (kept in the Keychain/Keystore)."""
     token = secrets.token_urlsafe(32)
     native = is_native(request)
     hours = NATIVE_SESSION_HOURS if native else SESSION_HOURS
@@ -458,7 +458,7 @@ def request_token(request: Request) -> Optional[str]:
     if auth.lower().startswith("bearer ") and is_native(request):
         return auth[7:].strip() or None
     if request.headers.get("origin") in NATIVE_ORIGINS:
-        return None  # App-Anfragen nie per Cookie
+        return None  # never app requests by cookie
     return request.cookies.get(COOKIE)
 
 
@@ -492,7 +492,7 @@ def demo_until(created_at: str) -> str:
 
 
 def cleanup_demo(con) -> int:
-    """Löscht abgelaufene Demo-Konten samt Daten (Einträge, Tests, Items und Sitzungen über ON DELETE CASCADE)."""
+    """Deletes expired demo accounts with their data (entries, tests, items and sessions via ON DELETE CASCADE)."""
     if not DEMO_MODE:
         return 0
     cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=DEMO_HOURS)).isoformat(timespec="seconds")
@@ -522,15 +522,15 @@ async def demo_janitor():
             with db() as con:
                 cleanup_demo(con)
                 con.execute("DELETE FROM sessions WHERE expires < ?", (now(),))
-        except Exception as e:  # Aufräumen darf die App nie beenden
-            print(f"Demo-Aufräumen fehlgeschlagen: {e}", flush=True)
+        except Exception as e:  # cleaning up must never end the app
+            print(f"Demo cleanup failed: {e}", flush=True)
         await asyncio.sleep(600)
 
 
 app = FastAPI(title="Kopfwetter", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
-# In der Demo gibt es keine Passwörter, keine 2FA und keine Verwaltung: Konten entstehen nur über /api/demo/start.
+# In the demo there are no passwords, no 2FA and no administration: accounts are only created via /api/demo/start.
 DEMO_BLOCKED = {"/api/auth/register/begin", "/api/auth/register/finish", "/api/auth/login", "/api/auth/change-password",
                 "/api/auth/recover/begin", "/api/auth/recover/finish", "/api/account/recovery", "/api/account/delete",
                 "/api/admin/users"}
@@ -558,7 +558,7 @@ async def guard(request: Request, call_next):
     if request.method == "OPTIONS" and path.startswith("/api/"):
         return Response(status_code=204 if cors else 403, headers=cors)
     if path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
-        # CSRF: eigener Header (erzwingt CORS-Preflight) + Origin muss zum Host passen (oder die App sein)
+        # CSRF: custom header (forces a CORS preflight) + the origin has to match the host (or be the app)
         if request.headers.get("x-requested-with") != CSRF_HEADER:
             return JSONResponse({"detail": "Ungültige Anfrage."}, status_code=403, headers=cors)
         if origin and not app_origin and urlparse(origin).netloc != request.headers.get("host"):
@@ -578,13 +578,13 @@ async def guard(request: Request, call_next):
     if path.startswith("/api/") or path in ("/", "/app", "/datenschutz", "/impressum"):
         h["Cache-Control"] = "no-store"
     elif path.startswith("/static/"):
-        # mit Versionsangabe: dauerhaft cachen; ohne: jedes Mal beim Server nachfragen
+        # with a version: cache permanently; without: ask the server every time
         h["Cache-Control"] = "public, max-age=31536000, immutable" if request.query_params.get("v") == ASSET_VERSION else "no-cache"
     return resp
 
 
 def _asset_version() -> str:
-    """Prüfsumme aller Dateien in static/: ändert sich mit jedem Update, damit Browser und Cloudflare nie alte Skripte nutzen."""
+    """Checksum of all files in static/: changes with every update so that browsers and Cloudflare never use old scripts."""
     h = hashlib.sha256()
     for base, _, files in sorted(os.walk(STATIC)):
         for f in sorted(files):
@@ -608,7 +608,7 @@ LANGS = ("de", "en")
 
 
 def request_lang(request: Request) -> str:
-    """Sprache: ?lang=, dann Cookie kw-lang (Umschalter), dann Accept-Language; sonst Deutsch."""
+    """Language: ?lang=, then the cookie kw-lang (switcher), then Accept-Language; otherwise German."""
     for v in (request.query_params.get("lang"), request.cookies.get("kw-lang")):
         if v in LANGS:
             return v
@@ -622,7 +622,7 @@ def request_lang(request: Request) -> str:
     for _, _, tag in sorted(prefs):
         if tag in LANGS:
             return tag
-    return "en" if any(t for _, _, t in prefs) else "de"   # andere Sprachen: eher Englisch als Deutsch
+    return "en" if any(t for _, _, t in prefs) else "de"   # other languages: rather English than German
 
 
 with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as _f:
@@ -633,7 +633,7 @@ INDEX_HTML["en"] = versioned(_en_src.replace(
     '<script src="/static/i18n.js" defer></script>',
     '<script src="/static/i18n/en.js" defer></script>\n<script src="/static/i18n.js" defer></script>'))
 if _en_missing:
-    print("Hinweis: In der englischen Oberfläche fehlen Übersetzungen für: " + "; ".join(_en_missing[:10]), flush=True)
+    print("Note: translations missing in the English interface for: " + "; ".join(_en_missing[:10]), flush=True)
 
 
 def is_web_host(request: Request) -> bool:
@@ -650,7 +650,7 @@ def web_app_url(lang_param: str | None) -> str:
 
 
 def addon_slug(request: Request) -> str | None:
-    """<name>.<ADDON_DOMAIN> zeigt die Infoseite des Add-ons."""
+    """<name>.<ADDON_DOMAIN> shows the add-on's info page."""
     host = request.headers.get("host", "").lower().split(":")[0]
     if not ADDON_DOMAIN or not host.endswith("." + ADDON_DOMAIN):
         return None
@@ -668,7 +668,7 @@ def addon_page(slug: str, request: Request):
 
 @app.get("/", include_in_schema=False, response_class=HTMLResponse)
 def home(request: Request):
-    """Web-Adresse (WEB_URL): die App. Sonst die Landingpage; eine Demo-Instanz zeigt gleich die App."""
+    """Web address (WEB_URL): the app. Otherwise the landing page; a demo instance shows the app right away."""
     if is_web_host(request):
         return app_page(request)
     slug = addon_slug(request)
@@ -683,14 +683,14 @@ def home(request: Request):
 
 @app.get("/app", include_in_schema=False, response_class=HTMLResponse)
 def index(request: Request):
-    """Ohne WEB_URL die App; mit WEB_URL eine dauerhafte Umleitung dorthin (alte Lesezeichen)."""
+    """Without WEB_URL the app; with WEB_URL a permanent redirect there (old bookmarks)."""
     if WEB_HOST and not is_web_host(request):
         return RedirectResponse(web_app_url(request.query_params.get("lang")), status_code=301)
     return app_page(request)
 
 
-# AltStore PAL: Quelle (source.json) und Apple-Pakete (ADP) aus ALTSTORE_DIR, gepflegt mit mobile/scripts/altstore.py.
-# ADP-Dateien müssen byte-genau und mit allen Unterordnern ausgeliefert werden; Dateien ohne Endung (signature) als Binärdaten.
+# AltStore PAL: source (source.json) and Apple packages (ADP) from ALTSTORE_DIR, maintained with mobile/scripts/altstore.py.
+# ADP files have to be served byte for byte and with all subfolders; files without an extension (signature) as binary data.
 ALTSTORE_DIR = os.path.realpath(env("ALTSTORE_DIR", os.path.join(os.path.dirname(DB_PATH) or ".", "altstore")))
 _ALT_TYPES = {".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg"}
 
@@ -719,7 +719,7 @@ with open(os.path.join(STATIC, "manifest.webmanifest"), encoding="utf-8") as _f:
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
 def manifest(request: Request):
-    # Startadresse dort, wo die App auf diesem Host liegt
+    # start address where the app is on this host
     m = {**_MANIFEST, "start_url": "/" if is_web_host(request) else "/app"}
     return JSONResponse(m, media_type="application/manifest+json")
 
@@ -774,7 +774,7 @@ def salt(b: SaltReq, request: Request):
     return {"salt": r[0] if r else derived_salt(u), "kdf": json.loads(r[1]) if r and r[1] else KDF_DEFAULT}
 
 
-# ---------------------------------------------------------------- Registrierung
+# ---------------------------------------------------------------- Registration
 class Sealed(BaseModel):
     iv: str = Field(min_length=16, max_length=16)
     ct: str = Field(min_length=24, max_length=140_000)
@@ -785,7 +785,7 @@ class RegBegin(BaseModel):
     authKey: str = Field(max_length=64)
     setupToken: str = Field("", max_length=200)
     consent: bool = False
-    wrappedKey: Sealed   # Datenschlüssel, verpackt mit dem aus dem Passwort abgeleiteten Schlüssel
+    wrappedKey: Sealed   # data key, wrapped with the key derived from the password
 
 
 class RegFinish(BaseModel):
@@ -906,7 +906,7 @@ def demo_end(request: Request, response: Response, user: dict = Depends(current_
     response.delete_cookie(COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="strict")
 
 
-# ---------------------------------------------------------------- Anmeldung
+# ---------------------------------------------------------------- Sign-in
 class Login(BaseModel):
     username: str = Field(max_length=64)
     authKey: str = Field(max_length=64)
@@ -956,12 +956,12 @@ def logout(request: Request, response: Response):
     response.delete_cookie(COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="strict")
 
 
-# ---------------------------------------------------------------- Konto
+# ---------------------------------------------------------------- Account
 class ChangePassword(BaseModel):
     oldAuthKey: str = Field(max_length=64)
     newAuthKey: str = Field(max_length=64)
     code: str = Field(max_length=20)
-    wrappedKey: Sealed   # derselbe Datenschlüssel, verpackt mit dem neuen Passwort. Einträge bleiben unverändert.
+    wrappedKey: Sealed   # the same data key, wrapped with the new password. Entries stay unchanged.
 
 
 class Confirm(BaseModel):
@@ -1008,7 +1008,7 @@ class KdfUpgrade(BaseModel):
 
 @app.post("/api/account/kdf")
 def upgrade_kdf(b: KdfUpgrade, user: dict = Depends(current_user)):
-    """Direkt nach dem Login: gleiches Passwort, neue Ableitung (Argon2id). Die Inhalte bleiben unverändert."""
+    """Right after the login: same password, new derivation (Argon2id). The contents stay unchanged."""
     if user["kdf"] and json.loads(user["kdf"]) == KDF_DEFAULT:
         return {"ok": True, "kdf": KDF_DEFAULT}
     old, new = parse_key(b.oldAuthKey), parse_key(b.newAuthKey)
@@ -1021,11 +1021,11 @@ def upgrade_kdf(b: KdfUpgrade, user: dict = Depends(current_user)):
     return {"ok": True, "kdf": KDF_DEFAULT}
 
 
-# ---------------------------------------------------------------- Datenschlüssel und Wiederherstellungsschlüssel
-# Alle Inhalte sind mit einem Datenschlüssel (DEK) verschlüsselt. Der Server speichert ihn nur verpackt:
-#   wrapped_key      = AES-GCM(KEK aus Passwort, DEK)
-#   recovery_wrapped = AES-GCM(KEK aus Wiederherstellungsschlüssel, DEK)
-# Beide KEKs entstehen im Browser; der Server kann den DEK nie auspacken.
+# ---------------------------------------------------------------- Data key and recovery key
+# All contents are encrypted with a data key (DEK). The server only stores it wrapped:
+#   wrapped_key      = AES-GCM(KEK from the password, DEK)
+#   recovery_wrapped = AES-GCM(KEK from the recovery key, DEK)
+# Both KEKs are created in the browser; the server can never unwrap the DEK.
 def seal_json(b: Optional[Sealed]) -> Optional[str]:
     if b is None:
         return None
@@ -1039,7 +1039,7 @@ def unseal_json(v: Optional[str]) -> Optional[dict]:
 
 def check_wrap(b: Sealed):
     check_blob(b)
-    if len(base64.b64decode(b.ct)) != 48:  # 32 Byte Schlüssel + 16 Byte GCM-Tag
+    if len(base64.b64decode(b.ct)) != 48:  # 32-byte key + 16-byte GCM tag
         raise HTTPException(400, "Ungültige Anfrage.")
 
 
@@ -1079,12 +1079,12 @@ class RecoverFinish(BaseModel):
     wrappedKey: Sealed
 
 
-_recover_tokens: dict[str, tuple[int, int]] = {}  # sha(token) -> (user_id, expires); nur im Arbeitsspeicher
+_recover_tokens: dict[str, tuple[int, int]] = {}  # sha(token) -> (user_id, expires); only in memory
 
 
 @app.post("/api/auth/recover/begin")
 def recover_begin(b: RecoverBegin, request: Request):
-    """Passwort vergessen: Wiederherstellungsschlüssel + zweiter Faktor (App-Code oder Wiederherstellungscode)."""
+    """Forgotten password: recovery key + second factor (app code or recovery code)."""
     rate_limit(request, "recover", 10, 3600, "Zu viele Versuche von dieser Adresse. Bitte warte eine Stunde.")
     raw = parse_key(b.recoveryAuth)
     u = norm_username(b.username)
@@ -1135,7 +1135,7 @@ def delete_account(b: Confirm, response: Response, user: dict = Depends(current_
             users = con.execute("SELECT COUNT(*) FROM users WHERE id != ?", (user["id"],)).fetchone()[0]
             if users and not others:
                 raise HTTPException(409, "Du bist der einzige Admin. Mach zuerst ein anderes aktives Konto zum Admin.")
-        con.execute("DELETE FROM users WHERE id=?", (user["id"],))  # Einträge und Sitzungen per CASCADE
+        con.execute("DELETE FROM users WHERE id=?", (user["id"],))  # entries and sessions via CASCADE
     response.delete_cookie(COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="strict")
 
 
@@ -1157,7 +1157,7 @@ def require_consent(user: dict):
         raise HTTPException(403, "Bitte bestätige zuerst die aktualisierte Einwilligung.")
 
 
-# ---------------------------------------------------------------- Inhalte (nur Ciphertext)
+# ---------------------------------------------------------------- Contents (ciphertext only)
 RECORD_ID = re.compile(r"^[0-9a-f]{32}$")
 MAX_RECORDS = 50_000
 
@@ -1191,8 +1191,8 @@ def delete_record(rid: str, user: dict = Depends(current_user)):
         con.execute("DELETE FROM records WHERE user_id=? AND id=?", (user["id"], rid))
 
 
-# ---------------------------------------------------------------- Umstellung v1 -> v2 (einmalig pro Konto)
-# Der Browser liest die alten Datensätze, verschlüsselt sie im neuen Format und löscht sie dann hier.
+# ---------------------------------------------------------------- Migration v1 -> v2 (once per account)
+# The browser reads the old records, encrypts them in the new format and then deletes them here.
 @app.get("/api/legacy")
 def legacy_get(user: dict = Depends(current_user)):
     out = {}
@@ -1212,7 +1212,7 @@ def legacy_done(user: dict = Depends(current_user)):
         drop_empty_legacy_tables(con)
 
 
-# ---------------------------------------------------------------- Verwaltung (Admins)
+# ---------------------------------------------------------------- Administration (admins)
 @app.get("/api/admin/users")
 def admin_users(admin: dict = Depends(current_admin)):
     with db() as con:
@@ -1252,7 +1252,7 @@ def admin_action(user_id: int, b: AdminAction, admin: dict = Depends(current_adm
 
 
 
-# ---------------------------------------------------------------- Kommandozeile
+# ---------------------------------------------------------------- Command line
 def cli(argv):
     init_db()
     cmd, arg = (argv[1] if len(argv) > 1 else ""), (argv[2] if len(argv) > 2 else "")
@@ -1260,30 +1260,30 @@ def cli(argv):
         def need_user():
             u = con.execute("SELECT * FROM users WHERE username=?", ((arg or "").lower(),)).fetchone()
             if not u:
-                sys.exit(f"Kein Konto mit dem Benutzernamen „{arg}“.")
+                sys.exit(f"No account with the username \"{arg}\".")
             return u
 
         if cmd == "list-users":
             for r in con.execute("SELECT username, status, is_admin, created_at, last_login, fail_count, locked_until FROM users ORDER BY username"):
-                lock = f"  GESPERRT bis {time.strftime('%H:%M', time.localtime(r['locked_until']))}" if r["locked_until"] > now() else ""
-                fails = f"  {r['fail_count']} Fehlversuche" if r["fail_count"] else ""
-                print(f"{r['username']:<32} {r['status']:<9} {'admin' if r['is_admin'] else '':<6} angelegt {r['created_at'][:10]}  zuletzt {(r['last_login'] or '-')[:10]}{fails}{lock}")
+                lock = f"  LOCKED until {time.strftime('%H:%M', time.localtime(r['locked_until']))}" if r["locked_until"] > now() else ""
+                fails = f"  {r['fail_count']} failed attempts" if r["fail_count"] else ""
+                print(f"{r['username']:<32} {r['status']:<9} {'admin' if r['is_admin'] else '':<6} created {r['created_at'][:10]}  last seen {(r['last_login'] or '-')[:10]}{fails}{lock}")
         elif cmd == "rename":
             u, new = need_user(), norm_username(argv[3] if len(argv) > 3 else "")
             if not new:
-                sys.exit(USERNAME_HINT)
+                sys.exit("Username: 3–32 characters, only a–z, 0–9, dot, underscore and hyphen.")
             if con.execute("SELECT 1 FROM users WHERE username=?", (new,)).fetchone():
-                sys.exit(f"„{new}“ ist schon vergeben.")
-            # sicher: das Salt ist am Konto gespeichert, Passwort und Verschlüsselung bleiben gültig
+                sys.exit(f"\"{new}\" is already taken.")
+            # safe: the salt is stored with the account, password and encryption stay valid
             con.execute("UPDATE users SET username=? WHERE id=?", (new, u["id"]))
-            print(f"Umbenannt: {u['username']} -> {new}. Passwort, Authenticator-App und Einträge bleiben gleich.")
+            print(f"Renamed: {u['username']} -> {new}. Password, authenticator app and entries stay the same.")
         elif cmd == "approve":
-            con.execute("UPDATE users SET status='active' WHERE id=?", (need_user()["id"],)); print("Freigegeben.")
+            con.execute("UPDATE users SET status='active' WHERE id=?", (need_user()["id"],)); print("Approved.")
         elif cmd == "disable":
             u = need_user(); con.execute("UPDATE users SET status='disabled' WHERE id=?", (u["id"],))
-            con.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],)); print("Gesperrt.")
+            con.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],)); print("Locked.")
         elif cmd == "make-admin":
-            con.execute("UPDATE users SET is_admin=1, status='active' WHERE id=?", (need_user()["id"],)); print("Ist jetzt Admin.")
+            con.execute("UPDATE users SET is_admin=1, status='active' WHERE id=?", (need_user()["id"],)); print("Is an admin now.")
         elif cmd == "reset-2fa":
             u = need_user()
             secret = pyotp.random_base32()
@@ -1293,14 +1293,14 @@ def cli(argv):
             q = qrcode.QRCode(border=1)
             q.add_data(otpauth_uri(secret, u["username"]))
             q.print_ascii(invert=True)
-            print(f"\nNeues 2FA-Geheimnis für {u['username']}: {secret}\nSitzungen beendet.\n\nNeue Wiederherstellungscodes:")
+            print(f"\nNew 2FA secret for {u['username']}: {secret}\nSessions ended.\n\nNew recovery codes:")
             print("\n".join("  " + c for c in codes))
         elif cmd == "unlock":
-            con.execute("UPDATE users SET fail_count=0, locked_until=0 WHERE id=?", (need_user()["id"],)); print("Sperre aufgehoben.")
+            con.execute("UPDATE users SET fail_count=0, locked_until=0 WHERE id=?", (need_user()["id"],)); print("Lock removed.")
         elif cmd == "logout-all":
-            con.execute("DELETE FROM sessions"); print("Alle Sitzungen beendet.")
+            con.execute("DELETE FROM sessions"); print("All sessions ended.")
         else:
-            print("Befehle: list-users | rename <alt> <neu> | approve <name> | disable <name> | make-admin <name> | reset-2fa <name> | unlock <name> | logout-all")
+            print("Commands: list-users | rename <old> <new> | approve <name> | disable <name> | make-admin <name> | reset-2fa <name> | unlock <name> | logout-all")
 
 
 if __name__ == "__main__":

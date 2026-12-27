@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Demo-Modus: Wegwerf-Konten, gesperrte Endpunkte, automatisches Löschen, Schutz echter Datenbanken."""
+"""Demo mode: throwaway accounts, blocked endpoints, automatic deletion, protection of real databases."""
 import json, os, secrets, sqlite3, subprocess, sys, tempfile, textwrap
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,5 +57,5 @@ def test_demo_refuses_database_with_real_accounts():
                       "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT); INSERT INTO users (username) VALUES ('toddi');")
     con.commit(); con.close()
     p = run(db)
-    assert p.returncode != 0 and "echte Konten" in (p.stderr + p.stdout)
+    assert p.returncode != 0 and "real accounts" in (p.stderr + p.stdout)
     assert sqlite3.connect(db).execute("SELECT username FROM users").fetchall() == [("toddi",)]

@@ -1,11 +1,11 @@
-# Ergänzt die Standardregeln von gitleaks um bekannte Fehlalarme.
+# Adds known false positives to the default rules of gitleaks.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Testvektoren und bekannte Fehlalarme"
-# Feste Testvektoren sind absichtlich öffentlich
+description = "Test vectors and known false positives"
+# Fixed test vectors are public on purpose
 paths = ['''tests/vectors/vectors\.json''', '''tests/vectors/generate\.py''']
-# generic-api-key hält das Cookie-Argument in app.py (set_cookie(COOKIE, token, max_age=hours * 3600, …)) für ein Geheimnis
+# generic-api-key takes the cookie argument in app.py (set_cookie(COOKIE, token, max_age=hours * 3600, …)) for a secret
 regexTarget = "secret"
 regexes = ['''^max_age=hours$''']

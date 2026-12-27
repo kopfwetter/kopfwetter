@@ -28,9 +28,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Biometrisches Entsperren: Ein AES-Schlüssel im Android Keystore, der nur nach starker Biometrie (Klasse 3) benutzt
- * werden kann und bei neu angelernten Fingerabdrücken ungültig wird, verschlüsselt das Geheimnis der App (den
- * Datenschlüssel). Gespeichert wird nur der Geheimtext; er ist ohne den Keystore-Schlüssel wertlos und nicht im Backup.
+ * Biometric unlocking: an AES key in the Android Keystore that can only be used after strong biometrics (class 3)
+ * and becomes invalid when new fingerprints are enrolled encrypts the app's secret (the
+ * data key). Only the ciphertext is stored; it is worthless without the Keystore key and not part of the backup.
  */
 @CapacitorPlugin(name = "KwBiometric")
 public class BiometricKeyPlugin extends Plugin {
@@ -123,7 +123,7 @@ public class BiometricKeyPlugin extends Plugin {
                 .setUserAuthenticationRequired(true)
                 .setInvalidatedByBiometricEnrollment(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);   // jede Nutzung einzeln bestätigen
+            b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);   // confirm every single use
         }
         KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
         kg.init(b.build());

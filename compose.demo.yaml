@@ -1,5 +1,5 @@
-# Demo-Instanz: eigene Datenbank, eigenes APP_SECRET, eigener Port. Nie mit der echten data/ betreiben.
-#   cp .env.demo.example .env.demo   # ausfüllen
+# Demo instance: its own database, its own APP_SECRET, its own port. Never run it with the real data/.
+#   cp .env.demo.example .env.demo   # fill in
 #   mkdir -p data-demo && sudo chown 1000:1000 data-demo
 #   docker compose -f compose.demo.yaml up -d --build
 name: kopfwetter-demo

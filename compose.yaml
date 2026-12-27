@@ -8,7 +8,7 @@ services:
       TZ: Europe/Berlin
     volumes:
       - ./data:/data
-    # Nur lokal erreichbar; nach außen über Cloudflare Tunnel (oder Reverse Proxy mit TLS)
+    # Only reachable locally; to the outside via Cloudflare Tunnel (or a reverse proxy with TLS)
     ports:
       - "127.0.0.1:8085:8000"
     read_only: true

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Kopfwetter für AltStore PAL bereitstellen (Anleitung: docs/altstore-pal.md).
+"""Provide Kopfwetter for AltStore PAL (instructions: docs/altstore-pal.md).
 
-Holt das notarisierte Apple-Paket (ADP), legt es unverändert unter <ALTSTORE_DIR>/kopfwetter/<Version>/ ab und
-trägt die Version vorne in <ALTSTORE_DIR>/source.json ein. Version, Build-Nummer, Mindest-iOS, Berechtigungen
-(Entitlements) und Datenschutz-Texte werden aus dem Paket selbst gelesen, damit sie genau zu ihm passen.
+Fetches the notarised Apple package (ADP), stores it unchanged under <ALTSTORE_DIR>/kopfwetter/<version>/ and
+adds the version at the top of <ALTSTORE_DIR>/source.json. Version, build number, minimum iOS, permissions
+(entitlements) and privacy texts are read from the package itself so that they match it exactly.
 
-  python3 altstore.py fetch <ADP-ID> --dir /pfad/zu/data/altstore      # über die AltStore-API holen
-  python3 altstore.py add <adp.zip|adp-ordner> --dir /pfad/zu/data/altstore
-  python3 altstore.py check --dir /pfad/zu/data/altstore               # Quelle anzeigen und prüfen
+  python3 altstore.py fetch <ADP-ID> --dir /path/to/data/altstore      # fetch via the AltStore API
+  python3 altstore.py add <adp.zip|adp-folder> --dir /path/to/data/altstore
+  python3 altstore.py check --dir /path/to/data/altstore               # show and check the source
 
-Nur Python-Standardbibliothek; läuft auf dem Server, auf dem Kopfwetter läuft.
+Python standard library only; runs on the server that Kopfwetter runs on.
 """
 import argparse, datetime, glob, io, json, os, plistlib, shutil, struct, sys, tempfile, urllib.request, zipfile
 
@@ -21,7 +21,7 @@ SKIP_ENTITLEMENTS = {"application-identifier", "com.apple.developer.team-identif
 
 
 def die(msg):
-    print("Fehler: " + msg, file=sys.stderr); sys.exit(1)
+    print("Error: " + msg, file=sys.stderr); sys.exit(1)
 
 
 def http_json(url):
@@ -31,7 +31,7 @@ def http_json(url):
 
 
 def read_ipa(ipa_path):
-    """Info.plist und Entitlements der App aus einer .ipa lesen."""
+    """Read Info.plist and the app's entitlements from an .ipa."""
     with zipfile.ZipFile(ipa_path) as z:
         names = z.namelist()
         plist_name = next((n for n in names if n.startswith("Payload/") and n.count("/") == 2 and n.endswith(".app/Info.plist")), None)
@@ -44,7 +44,7 @@ def read_ipa(ipa_path):
 
 
 def entitlements_from_binary(data):
-    """XML-Entitlements aus der Code-Signatur (Blob 0xFADE7171) lesen."""
+    """Read the XML entitlements from the code signature (blob 0xFADE7171)."""
     i = data.find(b"\xfa\xde\x71\x71")
     while i != -1:
         length = struct.unpack(">I", data[i + 4:i + 8])[0]
@@ -63,7 +63,7 @@ def find_root(folder):
 
 
 def install(src, base_dir):
-    """ADP (zip oder Ordner) unverändert nach base_dir/kopfwetter/<Version>/ kopieren. Gibt Zielordner und Metadaten zurück."""
+    """Copy the ADP (zip or folder) unchanged to base_dir/kopfwetter/<version>/. Returns the target folder and metadata."""
     with tempfile.TemporaryDirectory() as tmp:
         if os.path.isdir(src):
             root = find_root(src)
@@ -85,7 +85,7 @@ def install(src, base_dir):
         if os.path.exists(dest):
             die(f"{dest} gibt es schon. Eine veröffentlichte Version wird nicht überschrieben – neue Version bauen.")
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copytree(root, dest)                     # Bytes und Ordnerstruktur bleiben unverändert
+        shutil.copytree(root, dest)                     # bytes and folder structure stay unchanged
         meta = {
             "info": info, "entitlements": ents, "version": version, "build": build,
             "size": os.path.getsize(ipas[0]),
@@ -110,7 +110,7 @@ def update_source(base_dir, base_url, meta, template=TEMPLATE):
     if not t["app"]["marketplaceID"].isdigit():
         die("marketplaceID in mobile/altstore/app.json eintragen (Apple-ID der App aus App Store Connect).")
     src = load_source(base_dir, template)
-    src.update({k: v for k, v in t["source"].items()})            # Texte aus der Vorlage übernehmen
+    src.update({k: v for k, v in t["source"].items()})            # take over the texts from the template
     app = next((a for a in src["apps"] if a["bundleIdentifier"] == t["app"]["bundleIdentifier"]), None)
     if app is None:
         app = {"versions": []}; src["apps"].append(app)
@@ -135,7 +135,7 @@ def update_source(base_dir, base_url, meta, template=TEMPLATE):
     }
     if info.get("MinimumOSVersion"):
         entry["minOSVersion"] = info["MinimumOSVersion"]
-    app["versions"] = [entry] + [v for v in versions if v.get("version") != meta["version"]]   # neueste zuerst
+    app["versions"] = [entry] + [v for v in versions if v.get("version") != meta["version"]]   # latest first
     path = os.path.join(base_dir, "source.json")
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -147,16 +147,16 @@ def update_source(base_dir, base_url, meta, template=TEMPLATE):
 def check_template(template):
     with open(template, encoding="utf-8") as f:
         if not json.load(f)["app"]["marketplaceID"].isdigit():
-            die("marketplaceID in mobile/altstore/app.json eintragen (Apple-ID der App aus App Store Connect).")
+            die("Enter marketplaceID in mobile/altstore/app.json (Apple ID of the app from App Store Connect).")
 
 
 def cmd_add(a, src):
-    check_template(a.template)                      # vor dem Kopieren prüfen, damit nichts halb abgelegt wird
+    check_template(a.template)                      # check before copying so that nothing is left half stored
     dest, meta = install(src, a.dir)
     path, entry = update_source(a.dir, a.base_url, meta, a.template)
-    print(f"Version {entry['version']} (Build {entry['buildVersion']}) liegt in {dest}")
-    print(f"Quelle aktualisiert: {path}")
-    print(f"Paket: {entry['downloadURL']}")
+    print(f"Version {entry['version']} (Build {entry['buildVersion']}) is in {dest}")
+    print(f"Source updated: {path}")
+    print(f"Package: {entry['downloadURL']}")
 
 
 def cmd_fetch(a):
@@ -164,7 +164,7 @@ def cmd_fetch(a):
     r = http_json(f"{API}/adps/{a.adp_id}")
     url = r.get("downloadURL")
     if not url:
-        die(f"Paket noch nicht fertig (status: {r.get('status')}). Später erneut versuchen.")
+        die(f"Package not ready yet (status: {r.get('status')}). Try again later.")
     with tempfile.TemporaryDirectory() as tmp:
         target = os.path.join(tmp, "adp.zip")
         req = urllib.request.Request(url, headers={"User-Agent": "kopfwetter-altstore/1"})
@@ -179,14 +179,14 @@ def cmd_check(a):
         print(f"{app.get('name')} ({app.get('bundleIdentifier')}), marketplaceID {app.get('marketplaceID')}")
         for v in app.get("versions", []):
             ok = os.path.exists(os.path.join(a.dir, "kopfwetter", v["version"], "manifest.json"))
-            print(f"  {v['version']} (Build {v['buildVersion']}) {v['date']}  {'ok' if ok else 'FEHLT: ' + v['downloadURL']}")
+            print(f"  {v['version']} (Build {v['buildVersion']}) {v['date']}  {'ok' if ok else 'MISSING: ' + v['downloadURL']}")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--dir", required=True, help="ALTSTORE_DIR des Servers (Standard im Container: /data/altstore)")
-    p.add_argument("--base-url", default="https://kopfwetter.app/altstore", help="öffentliche Adresse dieses Ordners")
-    p.add_argument("--template", default=TEMPLATE, help="App-Angaben (Standard: mobile/altstore/app.json)")
+    p.add_argument("--dir", required=True, help="ALTSTORE_DIR of the server (default in the container: /data/altstore)")
+    p.add_argument("--base-url", default="https://kopfwetter.app/altstore", help="public address of this folder")
+    p.add_argument("--template", default=TEMPLATE, help="app details (default: mobile/altstore/app.json)")
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch"); f.add_argument("adp_id")
     ad = sub.add_parser("add"); ad.add_argument("path")

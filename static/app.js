@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 "use strict";
 (() => {
-  const { t: $t, T: $T } = window.KW_I18N;   // Übersetzung (static/i18n.js)
+  const { t: $t, T: $T } = window.KW_I18N;   // Translation (static/i18n.js)
   const LOC = window.KW_I18N.locale;
   const $ = (id) => document.getElementById(id);
-  // Versionsangabe aus der eigenen Skript-Adresse (app.js?v=…), für nachgeladene Module
+  // Version from the script's own address (app.js?v=…), for modules loaded later
   const ASSET_V = (() => { try { return new URL(document.currentScript.src).searchParams.get("v") || ""; } catch (e) { return ""; } })();
   const withV = (src) => (ASSET_V ? src + "?v=" + ASSET_V : src);
   const te = new TextEncoder(), td = new TextDecoder();
@@ -14,9 +14,9 @@
   const setStatus = (t) => { $("status").textContent = t || ""; };
   const msg = (id, t) => { $(id).textContent = t || ""; };
 
-  // ================================================================ Plattform (Web oder iOS/Android-App)
-  // In den Apps setzt static/native.js (aus mobile/) window.KopfwetterPlatform: Server-Adresse, Token im
-  // Keychain/Keystore und Speichern über das Teilen-Menü. Im Browser gilt dieser Standard:
+  // ================================================================ Platform (web or iOS/Android app)
+  // In the apps static/native.js (from mobile/) sets window.KopfwetterPlatform: server address, token in the
+  // Keychain/Keystore and saving via the share menu. In the browser this default applies:
   const P = window.KopfwetterPlatform || {
     native: false,
     apiBase: "",
@@ -43,9 +43,9 @@
       r = await fetch(P.apiBase + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: P.native ? "omit" : "same-origin", cache: "no-store" });
     } catch (e) { throw new ApiError(0, $t("Der Server ist nicht erreichbar. Prüfe deine Verbindung.")); }
     if (r.status === 204) return null;
-    let data = null; try { data = await r.json(); } catch (e) { /* kein JSON */ }
+    let data = null; try { data = await r.json(); } catch (e) { /* not JSON */ }
     if (!r.ok) {
-      // Meldungen des Servers sind deutsch; übersetzt wird hier (static/i18n/en.js enthält sie)
+      // The server's messages are German; they are translated here (static/i18n/en.js contains them)
       const detail = data && typeof data.detail === "string" ? $t(data.detail) : (r.status === 422 ? $t("Ungültige Eingabe.") : null);
       if (r.status === 401 && !path.startsWith("/api/auth/")) sessionLost();
       throw new ApiError(r.status, detail);
@@ -53,9 +53,9 @@
     return data;
   }
 
-  // ================================================================ Schlüsselablage
-  // Der AES-Schlüssel ist "non-extractable": Er kann im Browser benutzt, aber nicht ausgelesen werden.
-  // Er liegt bis zum Abmelden in IndexedDB, damit ein Neuladen nicht sofort zum Login führt.
+  // ================================================================ Key storage
+  // The AES key is "non-extractable": it can be used in the browser but not read out.
+  // It stays in IndexedDB until signing out so that reloading does not lead straight to the login.
   let idbReady = null;
   function idb() {
     if (!idbReady) idbReady = new Promise((res, rej) => {
@@ -78,21 +78,21 @@
   const keySet = (k) => keyOp("readwrite", (s) => s.put(k, "enc"));
   const keyDel = () => keyOp("readwrite", (s) => s.delete("enc"));
 
-  // ================================================================ Krypto
-  // Schlüssel-Aufbau (Protokoll v2, docs/CRYPTO.md): Alle Inhalte sind mit einem zufälligen Datenschlüssel (DEK)
-  // verschlüsselt. Der Server speichert ihn nur verpackt: mit einem Schlüssel aus dem Passwort (Argon2id, dann HKDF),
-  // optional mit dem Wiederherstellungsschlüssel. Konten aus v1 (PBKDF2) werden beim Login auf Argon2id umgestellt.
+  // ================================================================ Crypto
+  // Key structure (protocol v2, docs/CRYPTO.md): all contents are encrypted with a random data key (DEK).
+  // The server only stores it wrapped: with a key from the password (Argon2id, then HKDF) and
+  // optionally with the recovery key. Accounts from v1 (PBKDF2) are switched to Argon2id at login.
   async function getSalt(username) { return api("POST", "/api/auth/salt", { username }); }   // -> { salt, kdf }
   const hkdfInfo = (s) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: te.encode(s) });
   const isCurrentKdf = (k) => !!k && k.alg === "argon2id";
   async function deriveMaster(password, salt, kdf) {
     const pw = password.normalize("NFKC");
-    // Untergrenzen, damit ein manipulierter Server keine schwachen Parameter unterschieben kann
+    // Lower limits so that a manipulated server can't slip in weak parameters
     if (kdf && kdf.alg === "argon2id" && kdf.m >= 65536 && kdf.t >= 3 && kdf.p >= 1 && kdf.m <= 1048576 && kdf.t <= 20 && kdf.p <= 8) {
       if (!window.hashwasm || !window.hashwasm.argon2id) throw new Error($t("Argon2 ließ sich nicht laden. Bitte lade die Seite neu."));
       return window.hashwasm.argon2id({ password: pw, salt: unb64(salt), parallelism: kdf.p, iterations: kdf.t, memorySize: kdf.m, hashLength: 32, outputType: "binary" });
     }
-    if (kdf && kdf.alg === "pbkdf2-sha256" && kdf.i >= 600000) {   // nur noch für die Anmeldung von v1-Konten
+    if (kdf && kdf.alg === "pbkdf2-sha256" && kdf.i >= 600000) {   // only needed to sign in to v1 accounts
       const base = await crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveBits"]);
       return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unb64(salt), iterations: kdf.i, hash: "SHA-256" }, base, 256));
     }
@@ -114,22 +114,22 @@
   async function unwrapDek(kek, w) {
     return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv), additionalData: DEK_AAD }, kek, unb64(w.ct)));
   }
-  // Aus dem DEK entstehen zwei nicht exportierbare Schlüssel: AES-GCM für die Inhalte und HMAC für die Kennungen.
+  // Two non-exportable keys are derived from the DEK: AES-GCM for the contents and HMAC for the identifiers.
   async function importDek(raw) {
     const enc = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
     const hk = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveKey"]);
     const ids = await crypto.subtle.deriveKey(hkdfInfo("kopfwetter-app/record-id/v1"), hk, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
-    raw.fill(0);                       // Rohbytes nicht länger als nötig im Speicher
+    raw.fill(0);                       // don't keep the raw bytes in memory longer than necessary
     return { enc, ids };
   }
   async function adoptDek(raw) { const k = await importDek(raw); encKey = k.enc; idKey = k.ids; }
   async function persistKeys() {
-    if (lockMode() === "session") return keyDel();     // „beim Schließen sperren“: Schlüssel nur im Arbeitsspeicher
+    if (lockMode() === "session") return keyDel();     // "lock on closing": key only in memory
     return keySet({ key: encKey, idKey, username: me.username, salt: me.salt, kdf: me.kdf });
   }
 
-  // Wiederherstellungsschlüssel: 160 Zufallsbits als 32 Zeichen (ohne verwechselbare Zeichen), in Vierergruppen
-  const RK = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";       // 32 Zeichen, ohne I, O, 0, 1
+  // Recovery key: 160 random bits as 32 characters (without characters that are easily confused), in groups of four
+  const RK = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";       // 32 characters, without I, O, 0, 1
   function newRecoveryKey() {
     const b = crypto.getRandomValues(new Uint8Array(20)); let bits = "", out = "";
     b.forEach((x) => { bits += x.toString(2).padStart(8, "0"); });
@@ -148,15 +148,15 @@
     const kek = await crypto.subtle.deriveKey(hkdfInfo("kopfwetter-app/recovery-kek/v1"), hk, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
     return { authKey: b64(auth), kek };
   }
-  // Nur noch zum Lesen von v1-Datensätzen (AAD = Datum bzw. Kennung im Klartext), siehe migrateV1()
+  // Only for reading v1 records (AAD = date or identifier in plain text), see migrateV1()
   async function unseal(key, date, rec) {
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(rec.iv), additionalData: te.encode(date) }, key, unb64(rec.ct));
     return JSON.parse(td.decode(pt));
   }
 
-  // ---------------------------------------------------------------- Datensätze (Protokoll v2)
-  // Alles liegt in einer Tabelle. Kennung = HMAC(idKey, Art + ":" + Schlüssel), der Server sieht also weder Art noch
-  // Datum. Klartext wird mit Leerzeichen auf feste Größen aufgefüllt (JSON erlaubt sie), damit die Länge wenig verrät.
+  // ---------------------------------------------------------------- Records (protocol v2)
+  // Everything is in one table. Identifier = HMAC(idKey, kind + ":" + key), so the server sees neither the kind nor
+  // the date. Plaintext is padded with spaces to fixed sizes (JSON allows them) so that the length reveals little.
   const REC_AAD = (id) => te.encode("kopfwetter-app/record/v1:" + id);
   async function rid(kind, key) {
     const sig = new Uint8Array(await crypto.subtle.sign("HMAC", idKey, te.encode(kind + ":" + key)));
@@ -181,7 +181,7 @@
       try {
         const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(rec.iv), additionalData: REC_AAD(rec.id) }, encKey, unb64(rec.ct));
         const o = JSON.parse(td.decode(pt));
-        if ((await rid(o.k, o.key)) !== rec.id) { bad++; continue; }   // vertauschter Datensatz
+        if ((await rid(o.k, o.key)) !== rec.id) { bad++; continue; }   // swapped record
         if (o.k === "entry") e.set(o.key, { ...o.d, date: o.key });
         else if (o.k === "assess") a.set(o.key, { ...o.d, id: o.key });
         else if (o.k === "item") it.set(o.key, { ...o.d, id: o.key });
@@ -190,7 +190,7 @@
     entries = e; assessments = a; items = it;
     return { total: list.length, bad };
   }
-  // Einmalige Umstellung aus v1: alte Datensätze (Datum bzw. Kennung im Klartext) lesen, neu ablegen, alte löschen.
+  // One-time migration from v1: read old records (date or identifier in plain text), store them again, delete the old ones.
   async function migrateV1() {
     const old = await api("GET", "/api/legacy");
     const n = old.entries.length + old.assessments.length + old.items.length;
@@ -203,13 +203,13 @@
     return n;
   }
 
-  // ================================================================ Ansichten
+  // ================================================================ Views
   let encKey = null, idKey = null;
   let me = null;        // { username, isAdmin, salt }
   let authState = null;
   const normUser = (u) => u.trim().toLowerCase();
   const USER_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
-  // Startseite: Kopfbereich mit Jahresübersicht (Beispielmuster, immer gleich) statt des kleinen Titels
+  // Start page: header area with the year overview (sample pattern, always the same) instead of the small title
   (() => {
     let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
     const box = $("hero-heat");
@@ -237,7 +237,7 @@
   }
   async function sessionLost(text) {
     encKey = null; idKey = null; me = null; entries = new Map(); assessments = new Map(); items = new Map(); readOnly = false; await keyDel();
-    authToken = null; try { await P.clearToken(); } catch (e) { /* egal */ }
+    authToken = null; try { await P.clearToken(); } catch (e) { /* doesn't matter */ }
     $("admin-card").hidden = true; $("plan-card").hidden = true;
     if (authState && authState.demo) { showDemo(text ?? $t("Die Demo-Sitzung ist abgelaufen. Du kannst eine neue starten.")); return; }
     showLogin(text ?? $t("Deine Sitzung ist abgelaufen. Bitte melde dich neu an."));
@@ -265,11 +265,11 @@
   $("rc-back").addEventListener("click", () => showLogin());
 
   function renderLinks(links) {
-    // Infoseiten der Add-ons (ADDON_DOMAIN) und Landingpage (SITE_URL)
+    // Info pages of the add-ons (ADDON_DOMAIN) and landing page (SITE_URL)
     addonBase = links && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(links.addonDomain || "") ? links.addonDomain : "";
     siteBase = links && /^https:\/\/[^\s"<>/]+$/.test(links.site || "") ? links.site : "";
     const p = $("links"); p.textContent = "";
-    // Zur Landingpage (Funktionen, Roadmap, Apps): SITE_URL, in den Apps die Server-Adresse, ohne beides / neben /app
+    // To the landing page (features, roadmap, apps): SITE_URL, in the apps the server address, without either / next to /app
     { const site = links && /^https:\/\/[^\s"<>]+$/.test(links.site || "") ? links.site : (P.apiBase || "");
       if (site || location.pathname.startsWith("/app")) {
         const a = document.createElement("a"); a.href = site + "/" + (window.KW_I18N.lang === "en" ? "?lang=en" : ""); a.textContent = $t("Über Kopfwetter");
@@ -285,7 +285,7 @@
       if (url.startsWith("http")) { a.rel = "noopener noreferrer"; a.target = "_blank"; }
       p.append(a);
     });
-    // Sprachwahl: Link zur jeweils anderen Sprache
+    // Language selection: link to the other language
     const other = window.KW_I18N.lang === "en" ? ["de", "Deutsch"] : ["en", "English"];
     const sw = document.createElement("button"); sw.type = "button"; sw.className = "link"; sw.lang = other[0]; sw.textContent = other[1];
     sw.addEventListener("click", () => window.KW_I18N.setLang(other[0]));
@@ -301,7 +301,7 @@
     if (ok(links && links.app)) { $("app-link").hidden = false; $("app-url").href = links.app; }
   }
 
-  // ---------------------------------------------------------------- Server wählen (nur App)
+  // ---------------------------------------------------------------- Choose a server (app only)
   function serverLabel(url) { try { return new URL(url).host; } catch (e) { return url; } }
   function openServerForm() {
     $("server-form").hidden = false; $("server-edit").setAttribute("aria-expanded", "true");
@@ -318,8 +318,8 @@
     await bioOff(); notifyClear();
     P.setServer(url);
     authToken = null;
-    try { await P.clearToken(); } catch (e) { /* egal */ }
-    try { await keyDel(); } catch (e) { /* egal */ }
+    try { await P.clearToken(); } catch (e) { /* doesn't matter */ }
+    try { await keyDel(); } catch (e) { /* doesn't matter */ }
     location.reload();
   }
   if (P.native) {
@@ -360,7 +360,7 @@
     }
     try { authState = await api("GET", "/api/auth/state"); } catch (e) {
       setStatus(e.message);
-      if (P.native) { $("server-box").hidden = false; openServerForm(); }   // falscher oder nicht erreichbarer Server
+      if (P.native) { $("server-box").hidden = false; openServerForm(); }   // wrong or unreachable server
       return;
     }
     renderLinks(authState.links);
@@ -382,13 +382,13 @@
         encKey = stored.key; idKey = stored.idKey; me = { ...authState.user, salt: stored.salt, kdf: stored.kdf };
         touch(true); afterLogin(); return;
       }
-      // Sitzung gültig, aber der Schlüssel ist weg (gesperrt, neu geladen, älteres Format): mit dem Passwort entsperren
+      // Session valid but the key is gone (locked, reloaded, older format): unlock with the password
       await keyDel(); showLock(authState.user); return;
     }
     await keyDel(); showLogin();
   }
 
-  // ---------------------------------------------------------------- Registrierung
+  // ---------------------------------------------------------------- Registration
   let reg = null; // { regToken, keys, username, salt }
   $("reg-1").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -444,9 +444,9 @@
     reg = null;
   });
 
-  // ---------------------------------------------------------------- Anmeldung
-  // Packt den DEK mit dem Passwort aus. Konten mit älterer Ableitung (PBKDF2) werden dabei auf Argon2id umgestellt:
-  // gleiches Passwort, neuer Login-Schlüssel und neu verpackter DEK; die Inhalte bleiben unverändert.
+  // ---------------------------------------------------------------- Sign-in
+  // Unwraps the DEK with the password. Accounts with an older derivation (PBKDF2) are switched to Argon2id at the same time:
+  // same password, new login key and newly wrapped DEK; the contents stay unchanged.
   async function openWithPassword(pw, info, wrappedKey, k) {
     let dek;
     try { dek = await unwrapDek(k.kek, wrappedKey); }
@@ -482,18 +482,18 @@
   });
   $("logout").addEventListener("click", async () => {
     if (authState && authState.demo) return endDemo();
-    await bioOff(); notifyClear();                    // wer sich abmeldet, will auch kein Entsperren per Biometrie und keine Erinnerungen
-    try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
+    await bioOff(); notifyClear();                    // whoever signs out wants no biometric unlocking and no reminders either
+    try { await api("POST", "/api/auth/logout"); } catch (e) { /* sign out locally anyway */ }
     await sessionLost("");
   });
 
-  // ---------------------------------------------------------------- Automatische Sperre
-  // Nach der eingestellten Zeit ohne Bedienung wird der Schlüssel aus dem Browser gelöscht und die Seite neu geladen.
-  // Die Sitzung bleibt bestehen; zum Entsperren reicht das Passwort (der DEK wird damit neu ausgepackt).
+  // ---------------------------------------------------------------- Automatic lock
+  // After the set time without any input the key is deleted from the browser and the page is reloaded.
+  // The session remains; the password is enough to unlock (it is used to unwrap the DEK again).
   const LOCK_OPTS = [["5", $t("nach 5 Minuten ohne Nutzung")], ["15", $t("nach 15 Minuten ohne Nutzung")], ["60", $t("nach 1 Stunde ohne Nutzung")],
     ["session", $t("beim Schließen oder Neuladen")], ["never", $t("nie (nicht empfohlen)")]];
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* dann gilt der Standard */ } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* then the default applies */ } };
   function lockMode() {
     if (authState && authState.demo) return "never";
     const m = lsGet("kw-lock"); return LOCK_OPTS.some(([k]) => k === m) ? m : "15";
@@ -529,7 +529,7 @@
         if (!info.stored) { bioOff(); setTimeout(() => $("lock-pw").focus(), 50); return; }
         $("lock-bio").textContent = $T`Mit ${bioName()} entsperren`;
         $("lock-bio-row").hidden = false;
-        bioUnlock();                                  // gleich anbieten; Abbrechen führt zum Passwort
+        bioUnlock();                                  // offer it right away; cancelling leads to the password
       });
     } else setTimeout(() => $("lock-pw").focus(), 50);
   }
@@ -545,7 +545,7 @@
         let kdf;
         try { kdf = await openWithPassword(pw, info, keys.wrappedKey, k); }
         catch (e) {
-          if (++lockFails >= 5) { try { await api("POST", "/api/auth/logout"); } catch (x) { /* egal */ } await sessionLost($t("Zu viele falsche Passwörter. Bitte melde dich neu an.")); return; }
+          if (++lockFails >= 5) { try { await api("POST", "/api/auth/logout"); } catch (x) { /* doesn't matter */ } await sessionLost($t("Zu viele falsche Passwörter. Bitte melde dich neu an.")); return; }
           throw new Error($t("Das Passwort stimmt nicht."));
         }
         lockFails = 0; $("lock-pw").value = "";
@@ -556,13 +556,13 @@
   });
   $("lock-logout").addEventListener("click", async () => {
     await bioOff(); notifyClear();
-    try { await api("POST", "/api/auth/logout"); } catch (e) { /* trotzdem lokal abmelden */ }
+    try { await api("POST", "/api/auth/logout"); } catch (e) { /* sign out locally anyway */ }
     await sessionLost("");
   });
 
-  // ---------------------------------------------------------------- Demo (nur auf einer Demo-Instanz, DEMO_MODE=1)
-  // Jeder Besuch bekommt ein eigenes Wegwerf-Konto: zufälliger Name, zufälliges Passwort, das nie angezeigt wird.
-  // Verschlüsselt wird wie in der echten App; der Schlüssel liegt nur in diesem Browser.
+  // ---------------------------------------------------------------- Demo (only on a demo instance, DEMO_MODE=1)
+  // Every visit gets its own throwaway account: random name, random password that is never shown.
+  // Encryption works as in the real app; the key is only in this browser.
   function showDemo(text) { show("demo"); setStatus(""); $("demo-consent").checked = false; msg("demo-msg", text || ""); }
   function setDemoUntil(iso) {
     $("demo-until").textContent = iso ? $T`am ${new Date(iso).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" })} Uhr` : $T`nach ${authState.demo.hours} Stunden`;
@@ -592,12 +592,12 @@
   });
   async function endDemo() {
     notifyClear();
-    try { await api("POST", "/api/demo/end"); } catch (e) { /* läuft ohnehin ab */ }
+    try { await api("POST", "/api/demo/end"); } catch (e) { /* expires anyway */ }
     authState.user = null; await sessionLost($t("Die Demo wurde beendet und alle Daten sind gelöscht."));
   }
   $("demo-end").addEventListener("click", () => busy($("demo-end"), $t("Lösche …"), endDemo));
 
-  // Erfundene Beispieldaten für vier Wochen. Bewegung und Draußen-Tage sind etwas besser, damit „Muster“ etwas zeigt.
+  // Made-up sample data for four weeks. Days with exercise and time outdoors are slightly better so that "Patterns" shows something.
   function sampleExport() {
     let seed = 20261104; const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
     const clamp = (v) => Math.max(1, Math.min(10, Math.round(v)));
@@ -609,7 +609,7 @@
     const triggers = [$t("Volles Postfach"), $t("Lauter Supermarkt"), $t("Grübeln über die Arbeit"), $t("Nachricht von einer Freundin"), $t("Sonne beim Spaziergang")];
     const entries = [], feels = [];
     for (let off = 28; off >= 1; off--) {
-      const date = day(off), wd = parse(date).getDay(), trend = (28 - off) / 14;    // leichte Besserung über die Wochen
+      const date = day(off), wd = parse(date).getDay(), trend = (28 - off) / 14;    // slight improvement over the weeks
       const acts = ACTS.filter((a) => rand() < ({ Bewegung: 0.4, Draußen: 0.5, "Soziale Kontakte": 0.3, Arbeit: wd > 0 && wd < 6 ? 0.8 : 0.1, Therapie: wd === 3 ? 0.9 : 0 }[a] ?? 0.25));
       const lift = (acts.includes("Bewegung") ? 1 : 0) + (acts.includes("Draußen") ? 1 : 0) + (wd === 0 || wd === 6 ? 0.5 : 0);
       const mood = clamp(3.5 + trend + lift + (rand() - 0.5) * 2);
@@ -639,7 +639,7 @@
     ];
     for (let off = 28; off >= 1; off--) if (![4, 11, 19].includes(off))
       items.push({ id: `dose-${day(off)}-${hex(5)}`, data: { kind: "dose", medId, name: $t("Beispielmedikament"), dose: $t("1 Tablette"), date: day(off), time: "08:" + pad(Math.floor(rand() * 40)), note: "", at: new Date().toISOString() } });
-    // Bedarfsmedikament: jede Einnahme zählt als zusätzlich
+    // as-needed medication: every intake counts as additional
     const prnId = "med-" + hex(5);
     items.push({ id: prnId, data: { kind: "med", name: $t("Bedarfsmedikament"), dose: $t("1 Tablette"), times: [], archived: false, created: day(28) } });
     [[2, "21:15"], [9, "22:40"], [16, "20:05"]].forEach(([off, time]) =>
@@ -649,7 +649,7 @@
       assessments: [test("phq9", 21, [2, 2, 1, 2, 1, 1, 2, 1, 0]), test("gad7", 14, [2, 1, 2, 1, 1, 1, 1]), test("phq9", 3, [1, 1, 1, 1, 1, 0, 1, 1, 0])], items };
   }
 
-  // ---------------------------------------------------------------- Passwort vergessen (Wiederherstellungsschlüssel)
+  // ---------------------------------------------------------------- Forgotten password (recovery key)
   $("recover-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const username = normUser($("rc-user").value), bytes = parseRecoveryKey($("rc-key").value);
@@ -678,10 +678,10 @@
     });
   });
 
-  // ---------------------------------------------------------------- Mit Fingerabdruck / Face ID entsperren (nur App)
-  // Der Datenschlüssel (DEK) wird zusätzlich im Android Keystore bzw. in der iOS-Keychain abgelegt, nur nach
-  // Biometrie lesbar und an die angelernten Merkmale gebunden (eigenes Plugin, mobile/…/KwBiometric). Nur dieses
-  // Gerät; der Server erfährt davon nichts. Ein Fingerabdruck des DEK (SHA-256) erkennt veraltete Einträge.
+  // ---------------------------------------------------------------- Unlock with fingerprint / Face ID (app only)
+  // The data key (DEK) is also stored in the Android Keystore or the iOS Keychain, readable only after
+  // biometrics and tied to the enrolled biometrics (own plugin, mobile/…/KwBiometric). This device
+  // only; the server learns nothing about it. A fingerprint of the DEK (SHA-256) detects outdated entries.
   const BIO_KEY = "kw-bio";
   let bioInfo = { available: false, type: "none" };
   const bioCfg = () => { try { return JSON.parse(lsGet(BIO_KEY) || "null"); } catch (e) { return null; } };
@@ -690,7 +690,7 @@
   const bioTexts = (sub) => ({ title: $T`Kopfwetter mit ${bioName()} entsperren`, subtitle: sub || "", cancel: $t("Passwort verwenden") });
   async function dekFp(raw) { return b64(await crypto.subtle.digest("SHA-256", raw)).slice(0, 22); }
   async function bioOff() {
-    try { localStorage.removeItem(BIO_KEY); } catch (e) { /* egal */ }
+    try { localStorage.removeItem(BIO_KEY); } catch (e) { /* doesn't matter */ }
     if (P.native && P.bio) await P.bio.remove();
   }
   async function renderBio() {
@@ -698,7 +698,7 @@
     if (!P.native || !P.bio || readOnly || !me) { box.hidden = true; return; }
     bioInfo = await P.bio.info();
     let on = !!bioFor(me);
-    if (on && !bioInfo.stored) { await bioOff(); on = false; }       // Eintrag verschwunden (Biometrie geändert)
+    if (on && !bioInfo.stored) { await bioOff(); on = false; }       // entry has disappeared (biometrics changed)
     box.hidden = !bioInfo.available && bioInfo.reason !== "none-enrolled" && !on;
     $("bio-title").textContent = $T`Mit ${bioName()} entsperren`;
     $("bio-on").hidden = on; $("bio-off").hidden = !on; $("bio-form").hidden = true; $("bio-actions").hidden = false;
@@ -764,7 +764,7 @@
     });
   }
 
-  // ---------------------------------------------------------------- Wiederherstellungsschlüssel erstellen
+  // ---------------------------------------------------------------- Create a recovery key
   let recoveryInfo = null, pendingRk = null;
   const bannerKey = () => "rk-later-" + (me ? me.username : "");
   function renderRecovery() {
@@ -775,14 +775,14 @@
       $("rk-status").append(ok, $T` am ${new Date(recoveryInfo.createdAt).toLocaleDateString(LOC)}. Damit kannst du ein neues Passwort setzen, falls du deines vergisst.`);
     } else $("rk-status").textContent = $t("Noch nicht eingerichtet. Ohne Schlüssel sind deine Einträge bei einem vergessenen Passwort verloren.");
     $("rk-new").textContent = set ? $t("Neuen Schlüssel erstellen") : $t("Schlüssel erstellen");
-    let later = false; try { later = sessionStorage.getItem(bannerKey()) === "1"; } catch (e) { /* egal */ }
+    let later = false; try { later = sessionStorage.getItem(bannerKey()) === "1"; } catch (e) { /* doesn't matter */ }
     $("rk-banner").hidden = set || later;
   }
   function rkReset() { pendingRk = null; $("rk-form").hidden = true; $("rk-show").hidden = true; $("rk-new").hidden = false; $("rk-key").textContent = ""; $("rk-form").reset(); $("rk-verify").value = ""; }
   function rkOpen() { setTab("more"); rkReset(); $("rk-new").hidden = true; $("rk-form").hidden = false; msg("rk-msg", ""); $("rk-box").scrollIntoView({ behavior: "smooth", block: "start" }); $("rk-pw").focus(); }
   $("rk-new").addEventListener("click", rkOpen);
   $("rk-banner-go").addEventListener("click", rkOpen);
-  $("rk-banner-later").addEventListener("click", () => { try { sessionStorage.setItem(bannerKey(), "1"); } catch (e) { /* egal */ } $("rk-banner").hidden = true; });
+  $("rk-banner-later").addEventListener("click", () => { try { sessionStorage.setItem(bannerKey(), "1"); } catch (e) { /* doesn't matter */ } $("rk-banner").hidden = true; });
   $("rk-cancel").addEventListener("click", rkReset);
   $("rk-abort").addEventListener("click", rkReset);
   $("rk-form").addEventListener("submit", (ev) => {
@@ -793,7 +793,7 @@
         const keys = await api("GET", "/api/account/keys");
         try { (await unwrapDek(k.kek, keys.wrappedKey)).fill(0); } catch (e) { throw new Error($t("Das Passwort stimmt nicht.")); }
         const key = newRecoveryKey();
-        pendingRk = { key, k, code: $("rk-code").value.trim() };   // erst nach der Kontrolle wird gespeichert
+        pendingRk = { key, k, code: $("rk-code").value.trim() };   // it is only stored after the check
         $("rk-key").textContent = key;
         $("rk-form").hidden = true; $("rk-show").hidden = false; msg("rk-msg2", ""); $("rk-verify").focus();
       } catch (e) { msg("rk-msg", e.message); }
@@ -831,7 +831,7 @@
     });
   });
 
-  // ---------------------------------------------------------------- Verwaltung (Admins)
+  // ---------------------------------------------------------------- Administration (admins)
   const STATUS_LABEL = { pending: $t("wartet auf Freigabe"), active: "aktiv", disabled: "gesperrt" };
   const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(LOC) : $t("nie"));
   async function loadAdmin() {
@@ -869,7 +869,7 @@
   }
   const armed = new WeakSet();
   async function adminAction(u, action, btn) {
-    if (action === "delete" && !armed.has(btn)) {   // Bestätigung im Knopf selbst
+    if (action === "delete" && !armed.has(btn)) {   // confirmation in the button itself
       armed.add(btn); btn.textContent = u.status === "pending" ? $t("Wirklich ablehnen?") : $t("Konto und Einträge löschen?"); return;
     }
     msg("admin-msg", "");
@@ -881,7 +881,7 @@
     loadAdmin();
   }
 
-  // ---------------------------------------------------------------- Konto löschen
+  // ---------------------------------------------------------------- Delete account
   $("del-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (!$("d-sure").checked) return msg("del-msg", $t("Bitte bestätige das Löschen."));
@@ -898,7 +898,7 @@
     });
   });
 
-  // ================================================================ Tagebuch
+  // ================================================================ Diary
   const ACTS = ["Bewegung", "Draußen", "Soziale Kontakte", "Arbeit", "Hobby", "Haushalt", "Ruhe & Erholung", "Therapie"];
   const MEDS = [["ja", $t("Eingenommen")], ["teilweise", $t("Teilweise")], ["nein", $t("Vergessen/Nein")], ["keine", $t("Keine geplant")]];
   const MEDLABEL = Object.fromEntries(MEDS);
@@ -909,7 +909,7 @@
   const fmtLong = new Intl.DateTimeFormat(LOC, { weekday: "long", day: "numeric", month: "long" });
   const fmtDay = new Intl.DateTimeFormat(LOC, { day: "numeric", month: "long" });
   const fmtShort = new Intl.DateTimeFormat(LOC, { weekday: "short", day: "2-digit", month: "2-digit" });
-  // Tageswert für Grafik und Muster: Abend-Check-out, ohne Check-out der Morgen-Check-in (ab v2 gleiche Skala 1–10)
+  // Daily value for chart and patterns: evening check-out, without a check-out the morning check-in (same scale 1–10 from v2)
   function dv(e, k) {
     if (!e) return null;
     if (typeof e[k] === "number") return e[k];
@@ -923,7 +923,7 @@
   let form = blank();
   let saving = false;
 
-  // ---------------------------------------------------------------- Einwilligung (neue Fassung)
+  // ---------------------------------------------------------------- Consent (new version)
   let readOnly = false;
   async function afterLogin() {
     if (me && me.consentCurrent === false) { show("consent"); setStatus(""); $("c-consent").checked = false; msg("consent-msg", ""); return; }
@@ -957,7 +957,7 @@
     loadAdmin(); focusAddonFromUrl(); labsFromUrl();
   }
 
-  // ---------------------------------------------------------------- Bedienelemente
+  // ---------------------------------------------------------------- Controls
   function buildSeg(id, key) {
     for (let i = 1; i <= 10; i++) {
       const b = document.createElement("button");
@@ -990,7 +990,7 @@
       activities: Array.isArray(e.activities) ? e.activities.slice() : [], meds: e.meds ?? null, note: e.note || "", intentDone: e.intentDone ?? null } : blank();
     $("note").value = form.note; msg("saveMsg", ""); $("delConfirm").hidden = true;
   }
-  // Ein Tag besteht aus Morgen-Check-in, Gefühlen über den Tag und Abend-Check-out (alles im Tageseintrag bzw. als "feel"-Datensätze)
+  // A day consists of the morning check-in, feelings during the day and the evening check-out (all in the daily entry or as "feel" records)
   function loadForm() {
     loadPm(); loadAm(); amOpen = false; pmOpen = false; closeFeel();
     renderForm();
@@ -1015,7 +1015,7 @@
     const intent = cur && cur.am && cur.am.intent;
     $("intent-field").hidden = !intent; $("intent-text").textContent = intent ? "„" + intent + "“" : "";
     [...$("intent-done").children].forEach((b) => b.setAttribute("aria-pressed", String(form.intentDone === b.dataset.v)));
-    if (encKey) { renderMeds(); renderDay(); } // Tabletten-Karte und Tagesansicht folgen dem gewählten Tag
+    if (encKey) { renderMeds(); renderDay(); } // medication card and day view follow the selected day
   }
   function shift(days) {
     const d = parse(current); d.setDate(d.getDate() + days);
@@ -1051,8 +1051,8 @@
     } catch (e) { if (e.status !== 401) msg("saveMsg", $t("Löschen hat nicht geklappt: ") + e.message); }
   });
 
-  // ---------------------------------------------------------------- Diagramm
-  // Zeitraum für Diagramm und Verlauf: 7 Tage (Standard), 30 Tage oder 3 Monate, gemerkt auf diesem Gerät
+  // ---------------------------------------------------------------- Chart
+  // Period for chart and history: 7 days (default), 30 days or 3 months, remembered on this device
   const RANGES = { 7: "Letzte 7 Tage", 30: "Letzte 30 Tage", 90: "Letzte 3 Monate" };
   let viewDays = (() => { try { const v = +localStorage.getItem("kw-range"); return RANGES[v] ? v : 7; } catch (e) { return 7; } })();
   const rangeStart = () => { const d = parse(todayIso()); d.setDate(d.getDate() - (viewDays - 1)); return iso(d); };
@@ -1062,7 +1062,7 @@
   }
   document.querySelectorAll("#range-pick .chip").forEach((b) => b.addEventListener("click", () => {
     viewDays = +b.dataset.days; histOlder = false; histLimit = 60;
-    try { localStorage.setItem("kw-range", String(viewDays)); } catch (e) { /* privater Modus: nur für diese Sitzung */ }
+    try { localStorage.setItem("kw-range", String(viewDays)); } catch (e) { /* private mode: only for this session */ }
     renderChart(); renderHist();
   }));
   function renderChart() {
@@ -1104,9 +1104,9 @@
     box.append(svg);
   }
 
-  // ---------------------------------------------------------------- Historie
-  // Verlauf: eine kompakte Zeile pro Tag (Werte, Gefühle, Tabletten), aufklappbar zur Zeitleiste des Tages.
-  let histLimit = 60, histOlder = false;          // histOlder: auch Tage vor dem gewählten Zeitraum zeigen
+  // ---------------------------------------------------------------- History
+  // History: one compact line per day (values, feelings, medication), expandable to the timeline of the day.
+  let histLimit = 60, histOlder = false;          // histOlder: also show days before the selected period
   const histOpen = new Set();
   function histDays() {
     const days = new Set(entries.keys());
@@ -1193,7 +1193,7 @@
   });
   function renderAll() { if (encKey) applyAddons(); renderChart(); renderHist(); renderForm(); if (encKey) { renderPatterns(); renderProg(); renderCrisis(); renderAddons(); renderJourArch(); renderNotify(); notifySync(); } }
 
-  // ---------------------------------------------------------------- Sicherheitskopie
+  // ---------------------------------------------------------------- Backup copy
   function csv() {
     const esc = (v) => { const s = v == null ? "" : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const rows = [[$t("Datum"), $t("Stimmung morgens"), $t("Angst morgens"), $t("Antrieb morgens"), $t("Vorhaben"), $t("Vorhaben geschafft"),
@@ -1209,9 +1209,9 @@
     catch (e) { setStatus($t("Die Datei ließ sich nicht speichern: ") + (e.message || e)); }
   });
 
-  // ---------------------------------------------------------------- Vollständiger Export / Import (JSON, unverschlüsselt)
-  // Für den Umzug in ein neues Konto oder auf einen anderen Server. Beim Import wird alles mit dem Schlüssel
-  // des angemeldeten Kontos neu verschlüsselt.
+  // ---------------------------------------------------------------- Full export / import (JSON, unencrypted)
+  // For moving to a new account or another server. On import everything is encrypted again with the key
+  // of the signed-in account.
   const EXPORT_FORMAT = "kopfwetter-export";
   const ENTRY_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const ASSESS_ID = /^[a-z0-9-]{8,40}$/;
@@ -1264,9 +1264,9 @@
     } finally { label.classList.remove("disabled"); }
   });
 
-  // ---------------------------------------------------------------- Bericht (PDF)
+  // ---------------------------------------------------------------- Report (PDF)
   let repRange = "30";
-  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* egal */ } } };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* doesn't matter */ } } };
   $("rep-name").value = store.get("rep-name") || "";
   if (store.get("rep-notes") === "0") $("rep-notes").checked = false;
   [...$("rep-range").children].forEach((b) => b.addEventListener("click", () => {
@@ -1312,7 +1312,7 @@
     });
   });
 
-  // ---------------------------------------------------------------- Passwort ändern
+  // ---------------------------------------------------------------- Change password
   $("pw-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const oldPw = $("p-old").value, nw = $("p-new").value, nw2 = $("p-new2").value, code = $("p-code").value.trim();
@@ -1334,8 +1334,8 @@
     });
   });
 
-  // ================================================================ Tabletten: Medikamente und Einnahmen mit Uhrzeit
-  // Verschlüsselt wie alles andere; die ID ist als AAD gebunden ("item:<id>").
+  // ================================================================ Medication: medicines and intakes with the time
+  // Encrypted like everything else; the ID is bound as AAD ("item:<id>").
   let items = new Map();
   const rnd = () => [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
@@ -1359,8 +1359,8 @@
   }
   async function dropItem(id) { await delRecord("item", id); items.delete(id); }
 
-  // Geplant oder zusätzlich: Bei Medikamenten mit Uhrzeiten zählen die ersten n Einnahmen eines Tages als geplant
-  // (n = Zahl der Uhrzeiten), alle weiteren und alle Einnahmen von Bedarfsmedikamenten als zusätzlich.
+  // Scheduled or additional: for medicines with set times the first n intakes of a day count as scheduled
+  // (n = number of set times), all others and all intakes of as-needed medicines as additional.
   const medActiveOn = (m, day) => (!m.created || m.created <= day) && (!m.archived || !m.archivedAt || m.archivedAt > day);
   function medDay(day) {
     const doses = dosesOn(day), extra = new Set(), byMed = new Map();
@@ -1383,7 +1383,7 @@
     return deDate(k) + ": " + t;
   }
 
-  // Geplante Zeiten der Reihe nach mit den Einnahmen des Tages abgleichen
+  // Match scheduled times in order with the intakes of the day
   function slotsFor(med, day) {
     const taken = dosesOn(day).filter((d) => d.medId === med.id);
     return (med.times || []).map((t, i) => ({ planned: t, dose: taken[i] || null }));
@@ -1443,7 +1443,7 @@
       const s = medDay(k); return { cls: "m-" + s.state, mark: s.extra.size > 0, title: medDayText(k, s) };
     }, goDay));
     requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });
-    // Kurzbilanz der letzten 30 Tage (ohne heute)
+    // Short summary of the last 30 days (without today)
     let days = 0, full = 0, extra = 0;
     for (let i = 1; i <= 30; i++) {
       const d = parse(todayIso()); d.setDate(d.getDate() - i);
@@ -1456,7 +1456,7 @@
   }
 
   async function quickTake(m, btn) {
-    if (current !== todayIso()) {                // für vergangene Tage: Uhrzeit nachfragen
+    if (current !== todayIso()) {                // for past days: ask for the time
       const open = slotsFor(m, current).find((s) => !s.dose);
       return openIntakeForm(null, m, open ? open.planned : "08:00");
     }
@@ -1500,7 +1500,7 @@
     if (!/^\d{2}:\d{2}$/.test(time)) return msg("intake-msg", $t("Bitte eine Uhrzeit angeben."));
     busy($("i-save"), $t("Speichere …"), async () => {
       try {
-        const keepId = editingDose && editingDose.date === date;        // das Datum steckt in der ID
+        const keepId = editingDose && editingDose.date === date;        // the date is part of the ID
         const d = { kind: "dose", id: keepId ? editingDose.id : `dose-${date}-${rnd()}`, medId: m.id, name: m.name,
           dose: $("i-dose").value.trim(), date, time, note: $("i-note").value.trim(), at: editingDose ? editingDose.at : new Date().toISOString() };
         await putItem(d);
@@ -1518,7 +1518,7 @@
     catch (e) { msg("intake-msg", e.message); }
   });
 
-  // ---------------------------------------------------------------- Medikamente verwalten
+  // ---------------------------------------------------------------- Manage medicines
   let editingMed = null;
   function renderMedList() {
     const ul = $("medlist"); ul.textContent = "";
@@ -1564,7 +1564,7 @@
       } catch (e) { msg("med-form-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
     });
   });
-  // Ohne Medikamente die Verwaltung gleich aufklappen
+  // Without any medicines open the management section right away
   $("med-empty").addEventListener("click", () => { $("med-manage").open = true; });
 
   function medsCsv() {
@@ -1579,7 +1579,7 @@
     catch (e) { setStatus($t("Die Datei ließ sich nicht speichern: ") + (e.message || e)); }
   });
 
-  // ================================================================ Krisenplan (nach dem Vorbild des Safety Plans von Stanley & Brown)
+  // ================================================================ Safety plan (modelled on the Safety Plan by Stanley & Brown)
   const PLAN_ID = "plan-crisis";
   const PLAN_FIXED = [
     { name: $t("Telefonseelsorge"), phone: "0800 111 0 111", note: $t("rund um die Uhr, kostenlos, anonym") },
@@ -1697,9 +1697,9 @@
     } catch (e) { msg("plan-msg", e.message || $t("Das PDF ließ sich nicht erstellen.")); }
   }));
 
-  // ================================================================ Depressions-Selbsttest (PHQ-9)
-  // Fragebögen im Wortlaut der deutschen Fassungen. PHQ-9: PHQ-D (Löwe et al.), Auswertung nach Kroenke et al. (2001).
-  // GAD-7: deutsche Fassung von Löwe et al. (2008), Auswertung nach Spitzer et al. (2006).
+  // ================================================================ Depression self-test (PHQ-9)
+  // Questionnaires in the wording of the German versions. PHQ-9: PHQ-D (Löwe et al.), scoring according to Kroenke et al. (2001).
+  // GAD-7: German version by Löwe et al. (2008), scoring according to Spitzer et al. (2006).
   const FREQ_OPTS = [$t("Überhaupt nicht"), $t("An einzelnen Tagen"), $t("An mehr als der Hälfte der Tage"), $t("Beinahe jeden Tag")];
   const DIFF_OPTS = [$t("Überhaupt nicht erschwert"), $t("Etwas erschwert"), $t("Relativ stark erschwert"), $t("Sehr stark erschwert")];
   const TEST_DEFS = {
@@ -1894,7 +1894,7 @@
   }
   const TESTS = [makeTest("phq"), makeTest("gad")];
 
-  // ================================================================ Muster (nur beschreibend, auf dem Gerät berechnet)
+  // ================================================================ Patterns (descriptive only, calculated on the device)
   let patDays = 90;
   const WD_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((d) => $t(d));
   const MONTHS = [$t("Jan"), $t("Feb"), $t("Mär"), $t("Apr"), $t("Mai"), $t("Jun"), $t("Jul"), $t("Aug"), $t("Sep"), $t("Okt"), $t("Nov"), $t("Dez")];
@@ -1920,11 +1920,11 @@
     if (!enough) return;
     renderHeat(); renderWeek(); renderActs();
   }
-  // Kalender-Raster der letzten 52 Wochen (Montag oben). cell(tag) → { cls, title, mark }; Klick öffnet den Tag.
+  // Calendar grid of the last 52 weeks (Monday at the top). cell(day) → { cls, title, mark }; a click opens the day.
   function heatGrid(label, cell, onPick) {
     const today = parse(todayIso());
     const start = new Date(today); start.setDate(start.getDate() - 364);
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));              // auf Montag zurück
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));              // back to Monday
     const C = 11, G = 2, L = 22, T = 16;
     const weeks = Math.ceil(((today - start) / 864e5 + 1) / 7);
     const svg = svgEl("svg", { class: "heat", viewBox: `0 0 ${L + weeks * (C + G)} ${T + 7 * (C + G)}`, role: "img", "aria-label": label });
@@ -1956,7 +1956,7 @@
       const m = dv(entries.get(k), "mood");
       return { cls: moodCls(m), title: `${deDate(k)}: ${m != null ? $t("Stimmung ") + m : $t("kein Eintrag")}` };
     }, goDay));
-    requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });   // neueste Wochen zuerst sichtbar
+    requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });   // show the latest weeks first
   }
   if (window.ResizeObserver) ["pat-heat", "med-heat"].forEach((id) => new ResizeObserver(() => { const hb = $(id); hb.scrollLeft = hb.scrollWidth; }).observe($(id)));
   function renderWeek() {
@@ -2002,7 +2002,7 @@
     });
   }
 
-  // ================================================================ Für die nächste Sitzung
+  // ================================================================ For the next session
   const sessAll = () => [...items.values()].filter((i) => i.kind === "sess");
   function renderSess() {
     const open = sessAll().filter((n) => !n.done).sort((a, b) => a.created.localeCompare(b.created));
@@ -2046,13 +2046,13 @@
     });
   });
 
-  // ================================================================ Tag: Morgen-Check-in, Gefühle, Abend-Check-out, Tagesübersicht
-  // Einfacher Ablauf: morgens kurz einchecken, tagsüber Gefühle antippen, abends auschecken. Check-in und Check-out stehen
-  // im Tageseintrag ("entry", Felder am / pmAt / intentDone), jedes Gefühl ist ein eigener Datensatz ("item", kind "feel").
+  // ================================================================ Day: morning check-in, feelings, evening check-out, day overview
+  // Simple routine: a short check-in in the morning, tap feelings during the day, check out in the evening. Check-in and check-out are
+  // in the daily entry ("entry", fields am / pmAt / intentDone), every feeling is a record of its own ("item", kind "feel").
   const FEEL_HARD = ["Traurig", "Leer", "Hoffnungslos", "Erschöpft", "Antriebslos", "Wertlos", "Schuldig", "Beschämt", "Einsam",
     "Gereizt", "Frustriert", "Überfordert", "Überreizt", "Ängstlich", "Unruhig", "Gefühllos"];
   const FEEL_GOOD = ["Ruhig", "Erleichtert", "Zufrieden", "Froh", "Dankbar", "Verbunden", "Motiviert", "Konzentriert"];
-  const FEEL_ALERT = ["Hoffnungslos", "Wertlos", "Leer"];          // bei „stark“ Hinweis auf Hilfe zeigen
+  const FEEL_ALERT = ["Hoffnungslos", "Wertlos", "Leer"];          // for "strong" show a note about getting help
   const FEEL_LVL = [[1, $t("leicht")], [2, $t("mittel")], [3, $t("stark")]];
   const INTENT_OPTS = [["ja", $t("Geschafft")], ["teilweise", $t("Teilweise")], ["nein", $t("Nicht geschafft")]];
   const INTENT_LABEL = Object.fromEntries(INTENT_OPTS);
@@ -2065,11 +2065,11 @@
   const nowIfToday = (date) => (date === todayIso() ? new Date().toISOString() : null);
   let amOpen = false, pmOpen = false, amForm = { mood: null, energy: null, intent: "" };
 
-  // ---------------------------------------------------------------- Bereiche (Heute / Verlauf & mehr)
+  // ---------------------------------------------------------------- Sections (Today / History & more)
   function setTab(name, sub) {
-    if (document.body.classList.contains("crisis")) return;   // im Krisenmodus gibt es nur die Krisen-Ansicht
+    if (document.body.classList.contains("crisis")) return;   // in crisis mode there is only the crisis view
     const today = name !== "more";
-    document.body.dataset.ui2tab = today ? "today" : sub || "more";   // Bereich der neuen Oberfläche
+    document.body.dataset.ui2tab = today ? "today" : sub || "more";   // section of the new interface
     if (typeof ui2NavMark === "function") ui2NavMark();
     $("tab-today").setAttribute("aria-selected", String(today)); $("tab-more").setAttribute("aria-selected", String(!today));
     $("tab-today").tabIndex = today ? 0 : -1; $("tab-more").tabIndex = today ? -1 : 0;
@@ -2083,7 +2083,7 @@
   }));
   setTab("today");
 
-  // ---------------------------------------------------------------- Morgen-Check-in
+  // ---------------------------------------------------------------- Morning check-in
   const AM_SEGS = [["s-am-mood", "mood", "v-am-mood"], ["s-am-anx", "anxiety", "v-am-anx"], ["s-am-drive", "drive", "v-am-drive"]];
   AM_SEGS.forEach(([id, k]) => {
     for (let i = 1; i <= 10; i++) {
@@ -2095,7 +2095,7 @@
   $("am-intent").addEventListener("input", (e) => { amForm.intent = e.target.value; });
   function loadAm() {
     const am = (entries.get(current) || {}).am || {};
-    // Ältere Check-ins (Stimmung und Energie 1–5) werden nicht umgerechnet, nur das Vorhaben wird übernommen
+    // Older check-ins (mood and energy 1–5) are not converted, only the intention is taken over
     const v2 = am.v === 2;
     amForm = { mood: v2 ? am.mood ?? null : null, anxiety: v2 ? am.anxiety ?? null : null, drive: v2 ? am.drive ?? null : null, intent: am.intent || "" };
     $("am-intent").value = amForm.intent; msg("am-msg", ""); msg("am-done-msg", ""); msg("am-later-msg", "");
@@ -2162,7 +2162,7 @@
     } catch (e) { if (e.status !== 401) msg("am-msg", $t("Löschen hat nicht geklappt: ") + e.message); }
   });
 
-  // ---------------------------------------------------------------- Abend-Check-out (Felder des bisherigen Tageseintrags)
+  // ---------------------------------------------------------------- Evening check-out (fields of the previous daily entry)
   INTENT_OPTS.forEach(([v, label]) => {
     const b = el("button", "chip", label); b.type = "button"; b.dataset.v = v; b.setAttribute("aria-pressed", "false");
     b.addEventListener("click", () => { form.intentDone = form.intentDone === v ? null : v; renderForm(); });
@@ -2195,7 +2195,7 @@
   $("pm-open").addEventListener("click", openPm);
   $("pm-cancel").addEventListener("click", () => { pmOpen = false; loadPm(); renderForm(); });
 
-  // ---------------------------------------------------------------- Gefühle: antippen, Stärke, Auslöser
+  // ---------------------------------------------------------------- Feelings: tap, intensity, trigger
   let feelEdit = null, feelLvl = null;
   const feelChip = (name, box, good) => {
     const b = el("button", "chip feel" + (good ? " good" : ""), feelLabel(name)); b.type = "button";
@@ -2264,11 +2264,11 @@
     catch (e) { setStatus($t("Die Datei ließ sich nicht speichern: ") + (e.message || e)); }
   });
 
-  // ---------------------------------------------------------------- Tagesübersicht
+  // ---------------------------------------------------------------- Day overview
   function renderDay() { renderAm(); renderPm(); renderTimeline(); renderJourDay(); renderRem(); ui2Render(); }
 
-  // ---------------------------------------------------------------- Eigene Aktivitäten im Check-out (Labs)
-  // Gespeichert wie die festen Aktivitäten als Text in entry.activities. Zuletzt benutzte erscheinen als Vorschlag.
+  // ---------------------------------------------------------------- Custom activities in the check-out (Labs)
+  // Stored as text in entry.activities like the fixed activities. Recently used ones appear as suggestions.
   function ownActsRecent() {
     const seen = new Map();
     [...entries.keys()].sort().reverse().slice(0, 90).forEach((k) => (entries.get(k).activities || []).forEach((a) => {
@@ -2301,9 +2301,9 @@
   $("act-add").addEventListener("click", addOwnAct);
   $("act-own").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addOwnAct(); } });
 
-  // ---------------------------------------------------------------- Erinnerungen (Test-Add-on „remind“)
-  // Items „rem-<zufällig>“: { kind:"remind", title, type:"appt"|"task", date|null, days:[0..6]|[], time:"HH:MM"|"",
-  //   notify, lead (Minuten), done:[Tage], created, updated }. days nutzt Date.getDay() (0 = Sonntag).
+  // ---------------------------------------------------------------- Reminders (test add-on "remind")
+  // Items "rem-<random>": { kind:"remind", title, type:"appt"|"task", date|null, days:[0..6]|[], time:"HH:MM"|"",
+  //   notify, lead (minutes), done:[days], created, updated }. days uses Date.getDay() (0 = Sunday).
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   let remEdit = null, remForm = null;
   const remAll = () => [...items.values()].filter((i) => i.kind === "remind");
@@ -2316,7 +2316,7 @@
     const ds = r.days || [];
     if (ds.length === 7) return $t("täglich");
     if (ds.length === 5 && [1, 2, 3, 4, 5].every((d) => ds.includes(d))) return $t("werktags");
-    const ref = new Date(2026, 0, 4);    // ein Sonntag
+    const ref = new Date(2026, 0, 4);    // a Sunday
     return WEEK.filter((d) => ds.includes(d)).map((d) => { const x = new Date(ref); x.setDate(4 + d); return fmtWdShort.format(x).replace(/\.$/, ""); }).join(", ");
   }
   function remRow(r, day, list) {
@@ -2334,7 +2334,7 @@
   async function remToggleDone(r, day) {
     if (readOnly) return;
     const done = new Set(r.done || []); done.has(day) ? done.delete(day) : done.add(day);
-    const keep = [...done].sort().slice(-120);            // alte Häkchen nicht ewig mitschleppen
+    const keep = [...done].sort().slice(-120);            // don't carry old ticks along forever
     try { await putItem({ ...r, done: keep, updated: new Date().toISOString() }); renderRem(); notifySync(); }
     catch (e) { msg("rem-msg", $t("Nicht gespeichert: ") + e.message); }
   }
@@ -2358,7 +2358,7 @@
     const b = $("rem-all-toggle"), open = $("rem-all").hidden; $("rem-all").hidden = !open; b.setAttribute("aria-expanded", String(open));
     b.textContent = open ? $t("Alle ausblenden") : $t("Alle Erinnerungen");
   });
-  // Wochentage-Knöpfe
+  // weekday buttons
   (() => {
     const ref = new Date(2026, 0, 4);
     WEEK.forEach((d) => {
@@ -2417,12 +2417,12 @@
     try { await dropItem(remEdit.id); closeRem(); renderRem(); notifySync(); } catch (e) { msg("rem-msg", $t("Löschen hat nicht geklappt: ") + e.message); }
   });
 
-  // ---------------------------------------------------------------- Benachrichtigungen (Labs)
-  // Pro Gerät geplant: App über @capacitor/local-notifications (auch wenn die App zu ist), Browser nur solange offen.
-  // Inhalt standardmäßig ohne Namen, damit auf dem Sperrbildschirm niemand mitliest.
+  // ---------------------------------------------------------------- Notifications (Labs)
+  // Scheduled per device: app via @capacitor/local-notifications (even when the app is closed), browser only while it is open.
+  // By default the text contains no names so that nobody can read along on the lock screen.
   const NOTIFY_KEY = "kw-notify";
   const notifyCfg = () => { try { return { meds: false, rem: false, details: false, ...JSON.parse(localStorage.getItem(NOTIFY_KEY) || "{}") }; } catch (e) { return { meds: false, rem: false, details: false }; } };
-  const notifySave = (c) => { try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(c)); } catch (e) { /* privater Modus */ } };
+  const notifySave = (c) => { try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(c)); } catch (e) { /* private mode */ } };
   const NP = P.notify || { available: false };
   const webNotify = !NP.available && "Notification" in window;
   let notifySig = "", notifyTimers = [], notifyTimer = null;
@@ -2472,7 +2472,7 @@
       notifyTimers.forEach(clearTimeout); notifyTimers = [];
       if (!webNotify || Notification.permission !== "granted") return;
       list.filter((n) => n.at - Date.now() < 864e5).forEach((n) => notifyTimers.push(setTimeout(() => {
-        try { new Notification(n.title, { body: n.body, tag: String(n.id), icon: "/static/icons/icon.svg" }); } catch (e) { /* egal */ }
+        try { new Notification(n.title, { body: n.body, tag: String(n.id), icon: "/static/icons/icon.svg" }); } catch (e) { /* doesn't matter */ }
       }, n.at - Date.now())));
     }, 600);
   }
@@ -2501,8 +2501,8 @@
   }));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && encKey) notifySync(); });
 
-  // ---------------------------------------------------------------- Neue Oberfläche (Test-Add-on „ui2“)
-  // Nur Darstellung: dieselben Karten und Formulare, anders angeordnet. Formulare öffnen sich als Fenster von unten.
+  // ---------------------------------------------------------------- New interface (test add-on "ui2")
+  // Presentation only: the same cards and forms in a different arrangement. Forms open as a sheet from the bottom.
   var ui2Sheet = null;                                   // { id, sawForm, back }
   const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return iso(d); };
   function ui2On() { return document.body.classList.contains("addon-ui2"); }
@@ -2541,15 +2541,15 @@
     if (s.id === "jour-card" && jourEdit) { flushJour(); jourEdit = null; $("jour-form").hidden = true; $("jour-new-row").hidden = false; }
     if (s.back && document.contains(s.back)) s.back.focus({ preventScroll: true });
   }
-  // Formular einer Karte geht auf oder zu. explicit: von der Person ausgelöst, dann darf das Fenster aufgehen.
+  // A card's form opens or closes. explicit: triggered by the person, then the sheet may open.
   function ui2Watch(id, formOpen, explicit) {
     if (!ui2On()) return;
     if (formOpen && explicit && (!ui2Sheet || ui2Sheet.id !== id)) ui2Open(id);
     if (!ui2Sheet || ui2Sheet.id !== id) return;
     if (formOpen) ui2Sheet.sawForm = true; else if (ui2Sheet.sawForm) ui2Close();
   }
-  // Fragebögen gehören in der neuen Oberfläche zum Verlauf, nicht auf „Heute“. Die Karten wandern dafür im DOM
-  // und beim Ausschalten an ihren alten Platz zurück.
+  // In the new interface questionnaires belong to the history, not to "Today" („Heute“). The cards move there in the DOM
+  // and go back to their old place when it is switched off.
   var ui2Moved = null;
   function ui2Place() {
     const on = ui2On(), ids = ["prog-card", "phq-card", "gad-card"];
@@ -2578,7 +2578,7 @@
 
   function ui2Render() {
     if (!ui2On() || !encKey) return;
-    // Wochenleiste: sieben Tage, der gewählte Tag mittendrin bzw. heute am rechten Rand
+    // Week bar: seven days, the selected day in the middle or today at the right edge
     const today = todayIso(), back = Math.round((parse(today) - parse(current)) / 864e5);
     const end = addDays(current, Math.min(3, back)), wk = $("ui2-week"); wk.textContent = "";
     const fmtW = new Intl.DateTimeFormat(document.documentElement.lang || "de", { weekday: "short" });
@@ -2594,7 +2594,7 @@
       wk.append(b);
     }
     $("ui2-next-week").disabled = current >= today;
-    // Auswahl
+    // selection
     const e = entries.get(current), amDone = !!(e && e.am), pmDone = hasPm(e), isToday = current === today, hour = new Date().getHours();
     const check = isToday ? (!amDone && hour < 17 ? "am" : "pm") : (!amDone && !pmDone ? "pm" : !amDone ? "am" : "pm");
     const tiles = [];
@@ -2618,8 +2618,8 @@
   }
 
   // ---------------------------------------------------------------- Journal (Test-Add-on)
-  // Einträge als Items „jour-<Datum>-<zufällig>“: { kind:"journal", date, time, title, text, private, created, updated }.
-  // Mehrere pro Tag, laufend verschlüsselt gespeichert, Suche nur im Speicher dieses Geräts.
+  // Entries as items "jour-<date>-<random>": { kind:"journal", date, time, title, text, private, created, updated }.
+  // Several per day, stored encrypted as you type, search only in this device's memory.
   const JOUR_PROMPTS = [
     "Was hat heute Kraft gekostet – und was hat Kraft gegeben?",
     "Was war heute ein kleiner Moment, der okay war?",
@@ -2647,7 +2647,7 @@
     const t = (j.text || "").replace(/\*+/g, "").replace(/^\s*-\s+/gm, "• ").replace(/\s+/g, " ").trim();
     return t.length > n ? t.slice(0, n - 1) + "…" : t;
   }
-  // Einfache Formatierung ohne innerHTML: Absätze, Listen mit „- “, **fett**, *kursiv*
+  // Simple formatting without innerHTML: paragraphs, lists with "- ", **bold**, *italic*
   function mdLite(text) {
     const box = el("div", "md");
     const inline = (parent, line) => {
@@ -2688,7 +2688,7 @@
     const x = el("span", "jx"); hl(x, jourExcerpt(j, 220), q);
     b.append(t, h, x); return b;
   }
-  // Suchtreffer hervorheben (Textknoten + <mark>, kein innerHTML)
+  // Highlight search hits (text nodes + <mark>, no innerHTML)
   function hl(node, text, q) {
     const terms = (q || "").toLocaleLowerCase().split(/\s+/).filter((w) => w.length > 1);
     if (!terms.length) { node.append(text); return; }
@@ -2736,7 +2736,7 @@
     clearTimeout(jourTimer); jourTimer = null;
     if (!jourEdit || readOnly) return;
     const title = $("jour-title").value.trim(), text = $("jour-text").value, time = $("jour-time").value || jourEdit.time;
-    if (!title && !text.trim()) return;                          // leer: nichts anlegen, nichts überschreiben
+    if (!title && !text.trim()) return;                          // empty: create nothing, overwrite nothing
     if (!jourDirty() && jourEdit.id) return;
     const now = new Date().toISOString();
     const obj = { ...jourEdit, kind: "journal", title, text, time, private: $("jour-private").checked, updated: now,
@@ -2858,10 +2858,10 @@
       if (top[1] > 1) stat += " · " + $T`am häufigsten: ${feelLabel(top[0])}`;
     }
     $("sum-stat").textContent = stat;
-    $("feel-count").textContent = fs.length ? $T`${fs.length} an diesem Tag` : "";    if (encKey) renderHist();                      // neue Gefühle oder Einnahmen auch im Verlauf zeigen
+    $("feel-count").textContent = fs.length ? $T`${fs.length} an diesem Tag` : "";    if (encKey) renderHist();                      // show new feelings or intakes in the history as well
   }
 
-  // ---------------------------------------------------------------- Fragebögen als Monatsbalken
+  // ---------------------------------------------------------------- Questionnaires as monthly bars
   let progKey = "phq";
   [...$("prog-pick").children].forEach((b) => b.addEventListener("click", () => { progKey = b.dataset.test; renderProg(); }));
   const sevIdx = (D, s) => { const i = D.bands.findIndex((b) => s <= b); return i < 0 ? D.bands.length : i; };
@@ -2903,9 +2903,9 @@
   $("prog-go").addEventListener("click", () => TESTS.find((x) => x.key === progKey).start());
   $("prog-all").addEventListener("click", () => TESTS.find((x) => x.key === progKey).open());
 
-  // ================================================================ Krisenmodus
-  // Für schwere Phasen: nur noch Hilfe, eine Frage zum Befinden und kleine Schritte. Ein- und Ausschalten wird als
-  // verschlüsselter Datensatz gespeichert (item, kind "crisis", start/end), damit es auf allen Geräten gilt.
+  // ================================================================ Crisis mode
+  // For hard phases: only help, one question about how you feel and small steps. Switching it on and off is stored as an
+  // encrypted record (item, kind "crisis", start/end) so that it applies on all devices.
   const CM_MOOD = [[1, $t("sehr schlecht")], [3, $t("schlecht")], [5, $t("geht so")], [7, $t("okay")], [9, $t("gut")]];
   const STEPS = [["drink", $t("Etwas getrunken")], ["eat", $t("Etwas gegessen")], ["meds", $t("Tabletten genommen")],
     ["light", $t("Kurz Tageslicht")], ["wash", $t("Zähne geputzt oder geduscht")], ["contact", $t("Jemandem geschrieben")]];
@@ -2941,7 +2941,7 @@
     });
   });
 
-  // ---------------------------------------------------------------- Hilfe: Kontakte und Hilfen aus dem Krisenplan, feste Nummern
+  // ---------------------------------------------------------------- Help: contacts and support from the safety plan, fixed numbers
   function callItem(c) {
     const li = el("li", "help-item"), t = el("div", "help-who");
     t.append(el("b", null, c.name || c.phone));
@@ -2979,7 +2979,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- Wie geht's gerade? (eine Frage, gespeichert auf der Skala 1–10)
+  // ---------------------------------------------------------------- How are you right now? (one question, stored on the scale 1–10)
   CM_MOOD.forEach(([v, label]) => {
     const b = el("button", "cm-opt"); b.type = "button"; b.dataset.v = String(v); b.setAttribute("aria-pressed", "false");
     b.append(el("span", "cm-dot"), el("span", null, label));
@@ -2992,7 +2992,7 @@
       b.addEventListener("click", () => saveCm({ [k]: i })); $(id).append(b);
     }
   });
-  // Ziel: ohne Morgen-Check-in (oder mit einem aus dem Krisenmodus, solange es keinen Check-out gibt) der Morgen, sonst der Abend
+  // Target: without a morning check-in (or with one from crisis mode as long as there is no check-out) the morning, otherwise the evening
   const cmToAm = (e) => !e || !e.am || (e.am.crisis && !hasPm(e));
   function cmValues() {
     const e = entries.get(todayIso());
@@ -3021,7 +3021,7 @@
     catch (e) { if (e.status !== 401) msg("cm-mood-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
   }
 
-  // ---------------------------------------------------------------- Kleine Schritte (im Tageseintrag, Feld steps)
+  // ---------------------------------------------------------------- Small steps (in the daily entry, field steps)
   STEPS.forEach(([k, label]) => {
     const b = el("button", "cm-step"); b.type = "button"; b.dataset.k = k; b.setAttribute("aria-pressed", "false");
     b.append(el("span", "cm-check"), el("span", null, label));
@@ -3042,7 +3042,7 @@
     catch (e) { if (e.status !== 401) msg("steps-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
   }
 
-  // ---------------------------------------------------------------- „Ich bin in Gefahr“: sofort Nummern, nichts wird gespeichert
+  // ---------------------------------------------------------------- "I am in danger" („Ich bin in Gefahr“): numbers right away, nothing is stored
   let dangerReturn = null;
   function openDanger() {
     const box = $("danger-actions"); box.textContent = "";
@@ -3067,29 +3067,29 @@
   $("danger").addEventListener("click", (ev) => { if (ev.target === $("danger")) closeDanger(); });
 
   // ================================================================ Add-ons
-  // Der Kern bleibt schlicht; Gefühle, Fragebögen, Tabletten, Muster und Therapie sind einschaltbar. Welche an sind,
-  // steht verschlüsselt im Datensatz "prefs" und gilt damit auf allen Geräten (App und Browser). Neue Konten: alle aus.
-  // Ausblenden per CSS: Elemente mit data-addon="<k>" sind nur sichtbar, wenn body die Klasse addon-<k> trägt.
+  // The core stays simple; feelings, questionnaires, medication, patterns and therapy can be switched on. Which ones are on is
+  // stored encrypted in the record "prefs" and therefore applies on all devices (app and browser). New accounts: all off.
+  // Hidden by CSS: elements with data-addon="<k>" are only visible if body has the class addon-<k>.
   const ADDONS = [
     { k: "feel", slug: "gefuehle", name: $t("Gefühle"), text: $t("Gefühle über den Tag antippen, mit Stärke, Auslöser und Uhrzeit.") },
     { k: "tests", slug: "fragebogen", name: $t("Fragebögen"), text: $t("PHQ-9 und GAD-7 alle zwei Wochen, als Verlauf über die Monate.") },
     { k: "meds", slug: "tabletten", name: $t("Tabletten"), text: $t("Medikamente mit Dosis und Zeiten, jede Einnahme mit einem Tipp.") },
     { k: "patterns", slug: "muster", name: $t("Muster"), text: $t("Jahresübersicht, Wochentage und Aktivitäten im Zusammenhang mit deiner Stimmung.") },
     { k: "therapy", slug: "therapie", name: $t("Therapie"), text: $t("Notizen für die nächste Sitzung und ein PDF-Bericht für die Therapie.") },
-    // Testfunktion: nur sichtbar, wenn in den Einstellungen labs an ist (einmal …?labs=1 aufrufen, ?labs=0 schaltet ab)
-    // Ab 1.3.0 für alle an; wer ausschaltet, bekommt die bisherige lange Seite mit zwei Reitern
+    // Test feature: only visible if labs is on in the settings (open …?labs=1 once, ?labs=0 switches it off)
+    // On for everyone from 1.3.0; whoever switches it off gets the previous long page with two tabs
     { k: "ui2", slug: "neue-oberflaeche", name: $t("Neue Oberfläche"), text: $t("Untere Leiste, Wochenleiste und „Was möchtest du festhalten?“. Ausschalten bringt die bisherige Ansicht zurück. Deine Daten bleiben gleich.") },
     { k: "remind", slug: "erinnerungen", labs: true, name: $t("Erinnerungen"), text: $t("Termine und Aufgaben an einem Tag oder an festen Wochentagen, auf Heute sichtbar und auf Wunsch mit Benachrichtigung.") },
     { k: "journal", slug: "journal", labs: true, name: $t("Journal"), text: $t("Ausführlich schreiben, mit Impulsen, Suche nur auf dem Gerät und Einträgen „nur für mich“.") },
   ];
-  // Kopfwetter Labs (eigene Test-App) bringt die Testfunktionen ab Werk mit, sonst entscheidet das Konto (?labs=1)
+  // Kopfwetter Labs (separate test app) has the test features out of the box, otherwise the account decides (?labs=1)
   const BUILD_LABS = !!document.querySelector('meta[name="kw-labs"][content="1"]');
   const labsOn = () => BUILD_LABS || !!(items.get(PREFS_ID) || {}).labs;
   async function setPrefs(patch) {
     const cur = items.get(PREFS_ID) || { kind: "prefs", id: PREFS_ID, addons: addonState() };
     await putItem({ ...cur, kind: "prefs", id: PREFS_ID, ...patch });
   }
-  // ?labs=1 / ?labs=0: Testfunktionen für dieses Konto ein- oder ausschalten (gilt in App und Web)
+  // ?labs=1 / ?labs=0: switch test features on or off for this account (applies in the app and on the web)
   async function labsFromUrl() {
     const v = new URLSearchParams(location.search).get("labs");
     if ((v !== "1" && v !== "0") || readOnly) return;
@@ -3103,19 +3103,19 @@
     $("addons-card").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   const PREFS_ID = "prefs";
-  let addonBase = "";   // Domain der Infoseiten (ADDON_DOMAIN), z. B. kopfwetter.app -> https://gefuehle.kopfwetter.app
+  let addonBase = "";   // Domain of the info pages (ADDON_DOMAIN), e.g. kopfwetter.app -> https://gefuehle.kopfwetter.app
   let siteBase = "";
-  // Ohne gespeicherte Einstellung (Konten von vor den Add-ons): an, was schon Daten hat
+  // Without a stored setting (accounts from before the add-ons): on is whatever already has data
   function addonDefaults() {
-    if (labsOn()) return { feel: false, tests: false, meds: false, patterns: false, therapy: false, journal: false, remind: false };   // Labs: beim ersten Öffnen ist nichts an
+    if (labsOn()) return { feel: false, tests: false, meds: false, patterns: false, therapy: false, journal: false, remind: false };   // Labs: nothing is on when opening it for the first time
     const all = [...items.values()];
     return { feel: all.some((i) => i.kind === "feel"), tests: assessments.size > 0, meds: all.some((i) => i.kind === "med" || i.kind === "dose"),
       patterns: false, therapy: all.some((i) => i.kind === "sess"), journal: all.some((i) => i.kind === "journal") };
   }
   function addonState() { const p = items.get(PREFS_ID); return p && p.addons ? p.addons : addonDefaults(); }
-  // Test-Add-ons wirken nur, wo Testfunktionen an sind (Kopfwetter Labs oder ?labs=1). In Labs eingeschaltet,
-  // tauchen sie so nicht ungefragt in der normalen App auf; die Einstellung bleibt trotzdem gespeichert.
-  // Die neue Oberfläche ist an, bis sie jemand ausschaltet
+  // Test add-ons only work where test features are on (Kopfwetter Labs or ?labs=1). Switched on in Labs,
+  // they therefore don't show up unasked in the normal app; the setting stays stored anyway.
+  // The new interface is on until someone switches it off
   const addonSet = (a, st) => (a.k in st ? !!st[a.k] : a.k === "ui2");
   const addonVisible = (a, st) => addonSet(a, st) && (!a.labs || labsOn());
   function addonOn(k) { const a = ADDONS.find((x) => x.k === k); return a ? addonVisible(a, addonState()) : !!addonState()[k]; }
@@ -3159,7 +3159,7 @@
     } catch (e) { if (e.status !== 401) msg("addons-msg", $t("Speichern hat nicht geklappt: ") + e.message); }
     sw.disabled = readOnly;
   }
-  // Link von einer Infoseite: …?addon=gefuehle öffnet die Add-on-Einstellungen und hebt das Add-on hervor
+  // Link from an info page: …?addon=gefuehle opens the add-on settings and highlights the add-on
   function focusAddonFromUrl() {
     const slug = new URLSearchParams(location.search).get("addon");
     const a = ADDONS.find((x) => x.slug === slug);
@@ -3167,7 +3167,7 @@
     setTab("more");
     const li = $("addon-" + a.slug); if (!li) return;
     li.classList.add("highlight"); li.scrollIntoView({ block: "center" });
-    try { const u = new URL(location.href); u.searchParams.delete("addon"); history.replaceState(null, "", u.toString()); } catch (e) { /* egal */ }
+    try { const u = new URL(location.href); u.searchParams.delete("addon"); history.replaceState(null, "", u.toString()); } catch (e) { /* doesn't matter */ }
   }
 
   boot();

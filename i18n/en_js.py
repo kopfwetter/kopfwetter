@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Englische Texte für static/app.js, static/report.js und die Meldungen des Servers.
-# Erzeugen: python3 i18n/en_js.py  ->  static/i18n/en.js
-# Schlüssel = deutscher Text, wie er im Code in $t("…") bzw. $T`…` steht ({0}, {1} … = eingesetzte Werte).
+# English texts for static/app.js, static/report.js and the server's messages.
+# Create: python3 i18n/en_js.py  ->  static/i18n/en.js
+# Key = German text as it appears in the code in $t("…") or $T`…` ({0}, {1} … = inserted values).
 EN = {
-# --- Allgemein, API
+# --- General, API
 "Fehler ": "Error ",
 "Der Server ist nicht erreichbar. Prüfe deine Verbindung.": "The server cannot be reached. Check your connection.",
 "Ungültige Eingabe.": "Invalid input.",
@@ -22,7 +22,7 @@ EN = {
 "Impressum": "Legal notice",
 "Diese Seite braucht HTTPS, damit die Verschlüsselung im Browser funktioniert.": "This page needs HTTPS so that encryption works in the browser.",
 "Demo beenden": "End demo",
-# --- Registrierung, Anmeldung
+# --- Registration, sign-in
 "Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich und Bindestrich.": "Username: 3–32 characters, only a–z, 0–9, dot, underscore and hyphen.",
 "Das Passwort braucht mindestens 12 Zeichen.": "The password needs at least 12 characters.",
 "Die beiden Passwörter stimmen nicht überein.": "The two passwords don't match.",
@@ -33,7 +33,7 @@ EN = {
 "Der Schlüssel ließ sich nicht entpacken. Bitte melde dich noch einmal an.": "The key could not be unwrapped. Please sign in again.",
 "Benutzername, Passwort oder Code stimmt nicht.": "Username, password or code is incorrect.",
 "Wiederherstellungscode verwendet. Es sind noch {0} übrig.": "Recovery code used. {0} remaining.",
-# --- Sperre
+# --- Lock
 "nach 5 Minuten ohne Nutzung": "after 5 minutes of inactivity",
 "nach 15 Minuten ohne Nutzung": "after 15 minutes of inactivity",
 "nach 1 Stunde ohne Nutzung": "after 1 hour of inactivity",
@@ -73,7 +73,7 @@ EN = {
 "Meine Katze": "My cat",
 "Die Radtour im Sommer": "The bike trip this summer",
 "Schlaf ansprechen: seit zwei Wochen Einschlafprobleme": "Bring up sleep: trouble falling asleep for two weeks",
-# --- Wiederherstellung
+# --- Recovery
 "Bitte gib deinen Benutzernamen ein.": "Please enter your username.",
 "Der Wiederherstellungsschlüssel hat 32 Zeichen (Buchstaben und Ziffern 2–9). Bindestriche und Leerzeichen sind egal.": "The recovery key has 32 characters (letters and digits 2–9). Hyphens and spaces don't matter.",
 "Das neue Passwort braucht mindestens 12 Zeichen.": "The new password needs at least 12 characters.",
@@ -94,7 +94,7 @@ EN = {
 "Wiederherstellungsschlüssel aktiviert. Bewahre ihn gut auf.": "Recovery key activated. Keep it somewhere safe.",
 "Der Code aus der App war abgelaufen oder schon benutzt. Bitte starte noch einmal mit einem neuen Code.": "The app code had expired or was already used. Please start again with a new code.",
 "Bitte gib Passwort und einen neuen Code ein. Der angezeigte Schlüssel war noch nicht aktiv.": "Please enter your password and a new code. The key shown was not active yet.",
-# --- Verwaltung
+# --- Administration
 "wartet auf Freigabe": "waiting for approval",
 "nie": "never",
 " (du)": " (you)",
@@ -113,7 +113,7 @@ EN = {
 "gelöscht": "deleted",
 "Bitte bestätige das Löschen.": "Please confirm the deletion.",
 "Dein Konto und alle Einträge wurden gelöscht.": "Your account and all entries have been deleted.",
-# --- Tagebuch
+# --- Diary
 "Eingenommen": "Taken",
 "Teilweise": "Partly",
 "Vergessen/Nein": "Forgot/No",
@@ -152,7 +152,7 @@ EN = {
 "Haushalt": "Housework",
 "Ruhe & Erholung": "Rest & relaxation",
 "Therapie": "Therapy",
-# --- Export, Import, Bericht
+# --- Export, import, report
 "Die Datei ließ sich nicht speichern: ": "The file could not be saved: ",
 "Exportiert: {0} Einträge, {1} Tests, {2} weitere Datensätze.": "Exported: {0} entries, {1} questionnaires, {2} other records.",
 "Die Datei ist kein gültiges JSON.": "The file is not valid JSON.",
@@ -168,13 +168,13 @@ EN = {
 "Bitte wähle einen gültigen Zeitraum.": "Please choose a valid period.",
 "Erstelle PDF …": "Creating PDF …",
 "Das PDF ließ sich nicht erstellen.": "The PDF could not be created.",
-# --- Passwort
+# --- Password
 "Die neuen Passwörter stimmen nicht überein.": "The new passwords don't match.",
 "Ändere Passwort …": "Changing password …",
 "Das aktuelle Passwort stimmt nicht.": "The current password is incorrect.",
 "Passwort geändert. Deine Einträge bleiben unverändert, ein Wiederherstellungsschlüssel bleibt gültig. Andere Geräte wurden abgemeldet.": "Password changed. Your entries stay unchanged and a recovery key stays valid. Other devices have been signed out.",
 "Das hat nicht geklappt.": "That didn't work.",
-# --- Tabletten
+# --- Medication
 "Heute": "Today",
 "bei Bedarf": "as needed",
 "Jetzt eingenommen": "Taken now",
@@ -204,7 +204,7 @@ EN = {
 "Uhrzeit": "Time",
 "Medikament": "Medication",
 "Dosis": "Dose",
-# --- Krisenplan
+# --- Safety plan
 "Telefonseelsorge": "TelefonSeelsorge (Germany)",
 "rund um die Uhr, kostenlos, anonym": "around the clock, free, anonymous",
 "Ärztlicher Bereitschaftsdienst": "Out-of-hours medical service (Germany)",
@@ -238,7 +238,7 @@ EN = {
 "Abbrechen": "Cancel",
 "Krisenplan gespeichert.": "Crisis plan saved.",
 "PDF erstellt. Ausgedruckt hilft der Plan auch, wenn das Handy aus ist.": "PDF created. Printed out, the plan helps even when your phone is off.",
-# --- PHQ-9 (englische Originalfassung, Kroenke, Spitzer & Williams 2001)
+# --- PHQ-9 (original English version, Kroenke, Spitzer & Williams 2001)
 "Überhaupt nicht": "Not at all",
 "An einzelnen Tagen": "Several days",
 "An mehr als der Hälfte der Tage": "More than half the days",
@@ -266,7 +266,7 @@ EN = {
 "Deine Antworten sprechen für mittelgradige depressive Beschwerden. Ab einem Wert von 10 empfehlen Fachleute, das Ergebnis ärztlich oder psychotherapeutisch zu besprechen.": "Your answers suggest moderate depressive symptoms. From a score of 10, experts recommend discussing the result with a doctor or therapist.",
 "Deine Antworten sprechen für ausgeprägte depressive Beschwerden. Bitte sprich zeitnah mit deiner Ärztin, deinem Arzt oder in der Therapie darüber.": "Your answers suggest moderately severe depressive symptoms. Please talk to your doctor or therapist about it soon.",
 "Deine Antworten sprechen für schwere depressive Beschwerden. Bitte nimm möglichst bald Kontakt zu deiner Ärztin, deinem Arzt oder deiner Therapeutin bzw. deinem Therapeuten auf.": "Your answers suggest severe depressive symptoms. Please contact your doctor or therapist as soon as possible.",
-# --- GAD-7 (englische Originalfassung, Spitzer et al. 2006)
+# --- GAD-7 (original English version, Spitzer et al. 2006)
 "Nervosität, Ängstlichkeit oder Anspannung": "Feeling nervous, anxious, or on edge",
 "Nicht in der Lage sein, Sorgen zu stoppen oder zu kontrollieren": "Not being able to stop or control worrying",
 "Übermäßige Sorgen bezüglich verschiedener Angelegenheiten": "Worrying too much about different things",
@@ -280,7 +280,7 @@ EN = {
 "Deine Antworten sprechen für leichte Ängste. Beobachte den Verlauf weiter und sprich das Ergebnis beim nächsten Termin an.": "Your answers suggest mild anxiety. Keep watching how things develop and mention the result at your next appointment.",
 "Deine Antworten sprechen für mäßige Ängste. Ab einem Wert von 10 empfehlen Fachleute, das Ergebnis ärztlich oder psychotherapeutisch zu besprechen.": "Your answers suggest moderate anxiety. From a score of 10, experts recommend discussing the result with a doctor or therapist.",
 "Deine Antworten sprechen für schwere Ängste. Bitte sprich zeitnah mit deiner Ärztin, deinem Arzt oder in der Therapie darüber.": "Your answers suggest severe anxiety. Please talk to your doctor or therapist about it soon.",
-# --- Sicherheitshinweis bei Frage 9
+# --- Safety note for question 9
 "Du musst damit nicht allein bleiben": "You don't have to be alone with this",
 "Du hast angegeben, dass du Gedanken hattest, lieber tot zu sein oder dir etwas anzutun. Das ist wichtig. Bitte sprich zeitnah mit deiner Therapeutin, deinem Therapeuten oder deiner Ärztin, deinem Arzt darüber.": "You said you have had thoughts that you would be better off dead or of hurting yourself. That matters. Please talk to your therapist or doctor about it soon.",
 "Telefonseelsorge, rund um die Uhr, kostenlos und anonym: ": "In Germany, TelefonSeelsorge is available around the clock, free and anonymous: ",
@@ -291,7 +291,7 @@ EN = {
 " oder die nächste psychiatrische Notaufnahme.": " or the nearest psychiatric emergency department.",
 "Meinen Krisenplan öffnen": "Open my crisis plan",
 "Krisenplan erstellen": "Create crisis plan",
-# --- Fragebögen allgemein
+# --- Questionnaires in general
 "Im Modus „Nur ansehen“ gesperrt. Melde dich neu an und stimm der Einwilligung zu.": "Locked in “View only” mode. Sign in again and agree to the consent.",
 "Wieder fällig": "Due again",
 "Nächster Test ab ": "Next questionnaire from ",
@@ -307,7 +307,7 @@ EN = {
 "Beeinträchtigung im Alltag: ": "Impact on daily life: ",
 "Der {0} ist ein Screening, keine Diagnose. Das Ergebnis erscheint auch im PDF-Bericht für die Therapie.": "The {0} is a screening, not a diagnosis. The result also appears in the PDF report for therapy.",
 "Fertig": "Done",
-# --- Muster
+# --- Patterns
 "Jan": "Jan", "Feb": "Feb", "Mär": "Mar", "Apr": "Apr", "Mai": "May", "Jun": "Jun",
 "Jul": "Jul", "Aug": "Aug", "Sep": "Sep", "Okt": "Oct", "Nov": "Nov", "Dez": "Dec",
 "Mo": "Mon", "Di": "Tue", "Mi": "Wed", "Do": "Thu", "Fr": "Fri", "Sa": "Sat", "So": "Sun",
@@ -321,14 +321,14 @@ EN = {
 "{0} · {1} Tage": "{0} · {1} days",
 "kaum Unterschied": "hardly any difference",
 "{0}{1} an Tagen mit {2}": "{0}{1} on days with {2}",
-# --- Für die nächste Sitzung
+# --- For the next session
 "Wieder als offen markieren": "Mark as open again",
 "Als besprochen markieren": "Mark as discussed",
 "besprochen am {0}": "discussed on {0}",
 "notiert am {0}": "noted on {0}",
 "Wirklich?": "Really?",
 "Besprochen ({0})": "Discussed ({0})",
-# --- PDF-Bericht (report.js)
+# --- PDF report (report.js)
 "überhaupt nicht": "not at all",
 "an einzelnen Tagen": "several days",
 "an mehr als der Hälfte der Tage": "more than half the days",
@@ -392,7 +392,7 @@ EN = {
 "Wenn es mir sehr schlecht geht, gehe ich diesen Plan Schritt für Schritt durch. Hilft ein Schritt nicht, nehme ich den nächsten.": "When I feel very bad, I go through this plan step by step. If one step doesn't help, I move on to the next.",
 "(noch leer)": "(still empty)",
 "In akuter Gefahr: 112 · Telefonseelsorge 0800 111 0 111 / 0800 111 0 222 (rund um die Uhr)": "In acute danger: 112 · TelefonSeelsorge (Germany) 0800 111 0 111 / 0800 111 0 222 (24/7) · findahelpline.com",
-# --- Meldungen des Servers (app.py), werden im Browser übersetzt
+# --- The server's messages (app.py), translated in the browser
 "Benutzername, Wiederherstellungsschlüssel oder Code stimmt nicht.": "Username, recovery key or code is incorrect.",
 "Bitte bestätige die Einwilligung zur Speicherung deiner Gesundheitsdaten.": "Please confirm your consent to storing your health data.",
 "Bitte bestätige die Einwilligung.": "Please confirm your consent.",
@@ -430,7 +430,7 @@ EN = {
 "Zu viele Versuche von dieser Adresse. Bitte warte eine Stunde.": "Too many attempts from this address. Please wait an hour.",
 "Zu viele Versuche. Bitte warte eine Stunde.": "Too many attempts. Please wait an hour.",
 "Zu viele falsche Codes. Bitte fang noch einmal an.": "Too many wrong codes. Please start again.",
-# --- Tagesablauf: Check-in, Gefühle, Check-out, Monatsbalken
+# --- Daily routine: check-in, feelings, check-out, monthly bars
 "1 Gefühl": "1 feeling",
 "Abend-Check-out": "Evening check-out",
 "Am Abend schaust du kurz auf den Tag zurück. Ab 17 Uhr ist der Check-out hier schon geöffnet.": "In the evening you take a quick look back at your day. From 5 pm the check-out opens here by itself.",
@@ -496,12 +496,12 @@ EN = {
 "{0}: kein Fragebogen": "{0}: no questionnaire",
 "{0}: {1} von {2} Punkten, {3}": "{0}: {1} of {2} points, {3}",
 "Ø Stärke (1–3)": "Avg. intensity (1–3)",
-# --- Serverwahl (App)
+# --- Server selection (app)
 "Bitte eine https-Adresse ohne Pfad eingeben, z. B. https://kopfwetter.example.org": "Please enter an https address without a path, e.g. https://kopfwetter.example.org",
 "Diesen Server verwendest du bereits.": "You are already using this server.",
 "Prüfe den Server …": "Checking the server …",
 "Unter dieser Adresse antwortet kein Kopfwetter-Server, oder er erlaubt keine Verbindung aus der App (NATIVE_ORIGINS).": "No Kopfwetter server answers at this address, or it does not allow connections from the app (NATIVE_ORIGINS).",
-# --- Verlauf und Tabletten-Jahresübersicht
+# --- History and year overview of medication
 "nichts geplant": "nothing planned",
 "alle geplanten Einnahmen ({0}/{1})": "all planned doses ({0}/{1})",
 "{0} von {1} geplanten Einnahmen": "{0} of {1} planned doses",
@@ -522,7 +522,7 @@ EN = {
 "Ältere Tage anzeigen ({0} weitere)": "Show older days ({0} more)",
 "Bedarfsmedikament": "As-needed medication",
 "Unruhe am Abend": "Restless in the evening",
-# --- Biometrisches Entsperren
+# --- Biometric unlocking
 "Abgebrochen.": "Cancelled.",
 "Auf diesem Gerät ist noch kein Fingerabdruck oder Gesicht eingerichtet. Richte es in den Geräteeinstellungen ein.": "No fingerprint or face is set up on this device yet. Set one up in the device settings.",
 "Ausgeschaltet.": "Turned off.",
@@ -571,7 +571,7 @@ EN = {
 "Verbunden": "Connected",
 "Motiviert": "Motivated",
 "Konzentriert": "Focused",
-# --- Krisenmodus
+# --- Crisis mode
 "1 Schritt heute": "1 step today",
 "Anrufen": "Call",
 "Das hat nicht geklappt: ": "That didn't work: ",
@@ -611,7 +611,7 @@ EN = {
 "Tabletten": "Medication",
 "{0} ist ausgeschaltet. Die Einträge bleiben erhalten.": "{0} is turned off. Your entries are kept.",
 "{0} ist eingeschaltet.": "{0} is turned on.",
-# --- Journal (Test-Add-on)
+# --- Journal (test add-on)
 "Testfunktionen sind ausgeschaltet.": "Test features are switched off.",
 "Testfunktionen sind eingeschaltet. Sie erscheinen unten in der Liste.": "Test features are switched on. They appear at the bottom of the list.",
 "Test": "Test",
@@ -645,7 +645,7 @@ EN = {
 "Welcher Gedanke kam heute immer wieder?": "Which thought kept coming back today?",
 "Was brauchst du, um heute Abend gut zur Ruhe zu kommen?": "What do you need to wind down well tonight?",
 "Schreib drei Dinge auf, die du heute wahrgenommen hast: etwas Gehörtes, Gesehenes, Gespürtes.": "Write down three things you noticed today: something you heard, saw and felt.",
-# --- Neue Oberfläche (Test-Add-on)
+# --- New interface (test add-on)
 "Heute bisher": "Today so far",
 "{0} eingetragen": "{0} logged",
 "Neue Oberfläche": "New layout",
@@ -672,7 +672,7 @@ EN = {
 "Letzte 3 Monate": "Last 3 months",
 "Verlauf von Stimmung, Angst und Antrieb über {0} Tage": "Mood, anxiety and drive over {0} days",
 "In diesem Zeitraum gibt es keine Einträge.": "No entries in this period.",
-# --- Erinnerungen, Benachrichtigungen (Labs)
+# --- Reminders, notifications (Labs)
 "Eingeschaltet. Geplant werden jeweils die nächsten 8 Tage.": "On. The next 8 days are scheduled at a time.",
 "Aufgabe": "Task",
 "Tabletten und Erinnerungen aus Kopfwetter": "Medication and reminders from Kopfwetter",
@@ -707,7 +707,7 @@ EN = {
 "Termin": "Appointment",
 }
 
-# Meldungen mit eingesetzten Werten (regulärer Ausdruck -> Ersatz)
+# Messages with inserted values (regular expression -> replacement)
 PATTERNS = [
     [r"^Zu viele Fehlversuche\. Bitte in (\d+) Minuten noch einmal versuchen\.$", "Too many failed attempts. Please try again in $1 minutes."],
 ]
@@ -718,7 +718,7 @@ if __name__ == "__main__":
     out = os.path.join(here, "..", "static", "i18n", "en.js")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        f.write("// Erzeugt von i18n/en_js.py – nicht von Hand bearbeiten.\n")
+        f.write("// Created by i18n/en_js.py – do not edit by hand.\n")
         f.write("window.KW_EN = " + json.dumps(EN, ensure_ascii=False, indent=0, sort_keys=True) + ";\n")
         f.write("window.KW_EN_PATTERNS = " + json.dumps(PATTERNS, ensure_ascii=False) + ";\n")
-    print(f"{len(EN)} Texte -> static/i18n/en.js")
+    print(f"{len(EN)} texts -> static/i18n/en.js")

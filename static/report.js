@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Torsten Albrecht
 // SPDX-License-Identifier: AGPL-3.0-or-later
 "use strict";
-// PDF-Bericht für die Therapie. Läuft komplett im Browser (jsPDF, lokal ausgeliefert).
+// PDF report for therapy. Runs entirely in the browser (jsPDF, served locally).
 // window.KopfwetterReport.build({ entries: Map<date, entry>, from, to, name, withNotes }) -> { blob, filename }
 (() => {
-  const { t: $t, T: $T } = window.KW_I18N;   // Übersetzung (static/i18n.js)
+  const { t: $t, T: $T } = window.KW_I18N;   // translation (static/i18n.js)
   const LOC = window.KW_I18N.locale;
   const ACTS = ["Bewegung", "Draußen", "Soziale Kontakte", "Arbeit", "Hobby", "Haushalt", "Ruhe & Erholung", "Therapie"];
   const FEELS = ["Traurig", "Leer", "Hoffnungslos", "Erschöpft", "Antriebslos", "Wertlos", "Schuldig", "Beschämt", "Einsam", "Gereizt", "Frustriert",
@@ -31,7 +31,7 @@
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const f1 = (v) => (v == null ? "–" : LOC === "de-DE" ? v.toFixed(1).replace(".", ",") : v.toFixed(1));
 
-  // Die eingebaute PDF-Schrift kennt nur Windows-1252. Alles andere wird ersetzt oder entfernt (z. B. Emojis).
+  // The built-in PDF font only knows Windows-1252. Everything else is replaced or removed (e.g. emojis).
   const CP1252 = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
   const REPL = { "→": "->", "←": "<-", "≤": "<=", "≥": ">=", "≠": "!=", "✓": "ja", " ": " " };
   function clean(s) {
@@ -62,7 +62,7 @@
     const all = items || [];
     const feels = all.filter((i) => i.kind === "feel" && i.date >= from && i.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     const feelDays = new Set(feels.map((f) => f.date));
-    // Tageswerte: Abend-Check-out, ohne Check-out der Morgen-Check-in (ab v2, gleiche Skala 1–10); fromAm markiert solche Tage
+    // Daily values: evening check-out, without a check-out the morning check-in (from v2, same scale 1–10); fromAm marks such days
     const list = days.filter((d) => entries.has(d) || feelDays.has(d)).map((d) => {
       const e = { ...(entries.get(d) || {}), date: d }, a = e.am;
       if (a && a.v === 2 && !["mood", "anxiety", "drive"].some((k) => num(e[k]))) {
@@ -85,7 +85,7 @@
     let y = M;
     const ensure = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = M; return true; } return false; };
 
-    // ---- Kopf
+    // ---- Header
     font(20, "bold", C.mood); doc.text($t("Kopfwetter"), M, y + 6);
     font(10.5, "normal", C.muted); doc.text($t("Stimmungstagebuch · Bericht für die Therapie"), M, y + 12);
     font(9.5, "normal", C.ink);
@@ -98,7 +98,7 @@
     doc.setDrawColor(...C.line); doc.setLineWidth(0.3); doc.line(M, y, PW - M, y);
     y += 7;
 
-    // ---- Für die nächste Sitzung (offene Punkte zuerst: das ist, worüber gesprochen werden soll)
+    // ---- For the next session (open points first: that is what should be talked about)
     if (notes.length) {
       font(12, "bold"); doc.text($t("Für die nächste Sitzung"), M, y); y += 6;
       notes.forEach((n) => {
@@ -114,8 +114,8 @@
       doc.setDrawColor(...C.line); doc.setLineWidth(0.3); doc.line(M, y, PW - M, y); y += 7;
     }
 
-    // ---- Kennzahlen
-    // Trend: erste vs. zweite Hälfte der Einträge (chronologisch)
+    // ---- Key figures
+    // Trend: first vs. second half of the entries (chronological)
     const half = Math.ceil(list.length / 2);
     const firstHalf = list.slice(0, half), secondHalf = list.slice(half);
     const bw = (CW - 8) / 3, bh = 30;
@@ -150,7 +150,7 @@
     doc.text($t("Skalen: Stimmung 1 = sehr schlecht, 10 = sehr gut · Angst 1 = keine, 10 = sehr stark · Antrieb 1 = kaum, 10 = viel"), M, y);
     y += 8;
 
-    // ---- Diagramm
+    // ---- Chart
     ensure(78);
     font(12, "bold"); doc.text($t("Verlauf"), M, y);
     let lx = PW - M;
@@ -186,7 +186,7 @@
     });
     y = cy1 + 12;
 
-    // ---- Aktivitäten
+    // ---- Activities
     const actRows = ACTS.map((a) => {
       const yes = list.filter((e) => (e.activities || []).includes(a));
       const no = list.filter((e) => !(e.activities || []).includes(a));
@@ -207,7 +207,7 @@
       font(7.5, "normal", C.muted); doc.text($t("Zeigt Zusammenhänge, keine Ursachen."), M, y + 4); y += 11;
     }
 
-    // ---- Gefühle (über den Tag eingetragen, mit Stärke 1–3)
+    // ---- Feelings (entered over the day, with intensity 1–3)
     if (feels.length) {
       const by = new Map();
       feels.forEach((f) => { if (!by.has(f.name)) by.set(f.name, []); by.get(f.name).push(f); });
@@ -227,7 +227,7 @@
       font(7.5, "normal", C.muted); doc.text($t("Die einzelnen Gefühle mit Uhrzeit und Auslöser stehen bei den Tageseinträgen."), M, y + 4); y += 11;
     }
 
-    // ---- Selbsttests (PHQ-9 und GAD-7)
+    // ---- Self-tests (PHQ-9 and GAD-7)
     const TESTDEF = {
       phq9: { title: $t("Depressions-Selbsttest (PHQ-9)"), max: 27, bands: [4, 9, 14, 19], sev: PHQ_SEV, safety: 8,
         legend: [$t("Summe 0–27: 0–4 minimal, 5–9 mild, 10–14 mittelgradig, 15–19 ausgeprägt, 20–27 schwer (Kroenke et al. 2001). Screening, keine Diagnose."),
@@ -265,10 +265,10 @@
       y += 14;
     }
 
-    // ---- Medikamenteneinnahme
+    // ---- Medication intake
     if (doses.length) {
       const meds = all.filter((i) => i.kind === "med");
-      // Übersicht je Medikament: Einnahmen und – bei geplanten Zeiten – Anteil der geplanten Einnahmen
+      // Overview per medication: intakes and – with scheduled times – share of the scheduled intakes
       const byMed = new Map();
       doses.forEach((d) => { const k = d.medId || d.name; if (!byMed.has(k)) byMed.set(k, []); byMed.get(k).push(d); });
       const rows = [...byMed.entries()].map(([k, ds]) => {
@@ -277,12 +277,12 @@
         let planText = $t("bei Bedarf");
         if (m && m.times && m.times.length) {
           let planned = 0, hit = 0;
-          const start = [m.created, ds[0].date].filter(Boolean).sort()[0];   // nachgetragene Tage zählen mit
+          const start = [m.created, ds[0].date].filter(Boolean).sort()[0];   // days added later count as well
           const nowD = new Date(), today = iso(nowD), nowHM = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
           for (const day of days) {
             if (start && day < start) continue;
             if (m.archivedAt && day > m.archivedAt) continue;
-            const due = day === today ? m.times.filter((t) => t <= nowHM).length : m.times.length;   // heute nur bereits fällige
+            const due = day === today ? m.times.filter((t) => t <= nowHM).length : m.times.length;   // today only those already due
             const n = ds.filter((d) => d.date === day).length;
             planned += due; hit += Math.min(n, due);
           }
@@ -302,7 +302,7 @@
         y += 6; doc.setDrawColor(...C.line); doc.setLineWidth(0.2); doc.line(M, y, PW - M, y);
       });
       y += 5;
-      // Einzelne Einnahmen
+      // Single intakes
       const dc = [M, M + 24, M + 40, M + 100, M + 124];
       const head = () => { doc.setFillColor(...C.head); doc.rect(M, y, CW, 6.5, "F"); font(8.5, "bold");
         [$t("Datum"), $t("Uhrzeit"), $t("Medikament"), $t("Dosis"), $t("Notiz")].forEach((h, i) => doc.text(h, dc[i] + 1.5, y + 4.5)); y += 6.5; };
@@ -325,7 +325,7 @@
       y += 8;
     }
 
-    // ---- Tageseinträge
+    // ---- Daily entries
     const cols = [M, M + 20, M + 33, M + 46, M + 60, M + 88];
     const textW = PW - M - cols[5] - 5;
     const tableHead = () => {
@@ -378,7 +378,7 @@
       y += h;
     });
 
-    // ---- Fußzeile
+    // ---- Footer
     const pages = doc.getNumberOfPages();
     for (let p = 1; p <= pages; p++) {
       doc.setPage(p);
@@ -390,7 +390,7 @@
     return { blob: doc.output("blob"), filename: EN ? `kopfwetter-report_${from}_to_${to}.pdf` : `kopfwetter-bericht_${from}_bis_${to}.pdf` };
   }
 
-  // ---------------------------------------------------------------- Krisenplan als PDF (eine Seite zum Ausdrucken)
+  // ---------------------------------------------------------------- Safety plan as a PDF (one page to print)
   function crisisPlan({ plan, sections, fixed, name }) {
     const jsPDF = window.jspdf && window.jspdf.jsPDF;
     if (!jsPDF) throw new Error($t("Das PDF-Modul ist nicht geladen."));

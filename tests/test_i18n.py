@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Englische Fassung: jeder markierte Text hat eine Übersetzung, die Seite wird nach Sprache ausgeliefert."""
+"""English version: every marked text has a translation, the page is served by language."""
 import json, os, re, secrets, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(ROOT, "i18n"))
 
 
 def js_keys(src: str) -> set[str]:
-    """Schlüssel aus $t("…") und $T`…${x}…` (verschachtelte ${…} werden übersprungen)."""
+    """Keys from $t("…") and $T`…${x}…` (nested ${…} are skipped)."""
     keys = set()
     for m in re.finditer(r'\$t\("((?:[^"\\]|\\.)*)"\)', src):
         keys.add(json.loads('"' + m.group(1) + '"'))
@@ -43,7 +43,7 @@ def test_en_js_is_generated_from_source():
     import en_js
     src = open(os.path.join(ROOT, "static/i18n/en.js"), encoding="utf-8").read()
     data = json.loads(src.split("window.KW_EN = ", 1)[1].split(";\nwindow.KW_EN_PATTERNS", 1)[0])
-    assert data == en_js.EN, "static/i18n/en.js ist veraltet: python3 i18n/en_js.py"
+    assert data == en_js.EN, "static/i18n/en.js is outdated: python3 i18n/en_js.py"
 
 
 def test_server_messages_are_translated():
@@ -79,7 +79,7 @@ def test_language_selection():
 
 
 def test_landing_page_and_app_route():
-    """/ zeigt die Landingpage (de/en), /app die Web-App; Store-Links nur, wenn gesetzt."""
+    """/ shows the landing page (de/en), /app the web app; store links only if set."""
     import subprocess
     db = os.path.join(tempfile.mkdtemp(), "l.db")
     code = '''
@@ -99,7 +99,7 @@ print(json.dumps({"root": r.status_code, "landing": "Roadmap" in r.text and 'hre
 
 
 def test_web_subdomain_routing():
-    """Mit WEB_URL: / auf der Web-Adresse ist die App, sonst die Landingpage; /app leitet um; API auf beiden."""
+    """With WEB_URL: / on the web address is the app, otherwise the landing page; /app redirects; the API on both."""
     import subprocess
     db = os.path.join(tempfile.mkdtemp(), "w.db")
     code = '''
@@ -124,7 +124,7 @@ print(json.dumps({"landing": "Roadmap" in r.text and 'href="https://web.kopfwett
 
 
 def test_addon_info_pages():
-    """Add-on-Infoseiten: /addon/<name> und <name>.<ADDON_DOMAIN>; Link zum Einschalten in der App."""
+    """Add-on info pages: /addon/<name> and <name>.<ADDON_DOMAIN>; link to switch it on in the app."""
     import subprocess
     db = os.path.join(tempfile.mkdtemp(), "a.db")
     code = '''
@@ -152,7 +152,7 @@ print(json.dumps({"path": [p.status_code, "Questionnaires" in p.text, "addon=fra
 
 
 def test_altstore_files():
-    """AltStore PAL: source.json als JSON, ADP-Dateien byte-genau als Binärdaten, kein Ausbruch aus dem Ordner; Link auf der Landingpage."""
+    """AltStore PAL: source.json as JSON, ADP files byte for byte as binary data, no escaping from the folder; link on the landing page."""
     import subprocess
     tmp = tempfile.mkdtemp()
     alt = os.path.join(tmp, "altstore")
@@ -188,7 +188,7 @@ print(json.dumps({"source": [s.status_code, s.headers["content-type"].split(";")
 
 
 def test_landing_apk_download():
-    """Landingpage: APK-Knopf auf die neueste Version und Link auf alle Versionen, abgeleitet aus SOURCE_URL."""
+    """Landing page: APK button for the latest version and link to all versions, derived from SOURCE_URL."""
     import subprocess
     code = '''
 import landing

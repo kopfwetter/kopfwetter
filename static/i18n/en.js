@@ -1,4 +1,4 @@
-// Erzeugt von i18n/en_js.py – nicht von Hand bearbeiten.
+// Created by i18n/en_js.py – do not edit by hand.
 window.KW_EN = {
 " (du)": " (you)",
 " Bereits importierte Datensätze bleiben erhalten; ein erneuter Import überschreibt sie.": " Records already imported are kept; importing again overwrites them.",

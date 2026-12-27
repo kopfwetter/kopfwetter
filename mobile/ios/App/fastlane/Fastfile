@@ -1,12 +1,12 @@
-# fastlane für die iOS-App. Läuft in der GitLab-Pipeline (Jobs ios-certs, ios-release), nicht lokal nötig.
-# Anleitung: docs/ios-release.md. Alle Geheimnisse kommen aus GitLab-CI/CD-Variablen, nichts davon steht im Repository.
+# fastlane for the iOS app. Runs in the GitLab pipeline (jobs ios-certs, ios-release), not needed locally.
+# Instructions: docs/ios-release.md. All secrets come from GitLab CI/CD variables, none of them are in the repository.
 #
-#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT  App-Store-Connect-API-Schlüssel (.p8 als Base64)
-#   APPLE_TEAM_ID                               Team-ID aus dem Apple-Developer-Konto
-#   MATCH_PASSWORD                              Passwort, mit dem match Zertifikat und Profil verschlüsselt
-#   KW_GITLAB_TOKEN                             nur für ios-certs: Projekt-Token mit Schreibrecht für Secure Files
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT  App Store Connect API key (.p8 as Base64)
+#   APPLE_TEAM_ID                               team ID from the Apple developer account
+#   MATCH_PASSWORD                              password that match uses to encrypt the certificate and profile
+#   KW_GITLAB_TOKEN                             only for ios-certs: project token with write access to Secure Files
 #
-# Zertifikat und Provisioning-Profil liegen als „Secure Files“ im GitLab-Projekt (Settings → CI/CD → Secure Files).
+# The certificate and provisioning profile are "Secure Files" in the GitLab project (Settings → CI/CD → Secure Files).
 
 default_platform(:ios)
 
@@ -35,13 +35,13 @@ platform :ios do
     }
   end
 
-  desc "Einmalig: Distribution-Zertifikat und App-Store-Profil anlegen und als Secure Files speichern"
+  desc "Once: create the distribution certificate and App Store profile and store them as Secure Files"
   lane :certs do
     setup_ci
     match(**match_options(readonly: false), api_key: asc_key, private_token: ENV.fetch("KW_GITLAB_TOKEN"))
   end
 
-  desc "Signierte .ipa bauen und zu TestFlight hochladen"
+  desc "Build the signed .ipa and upload it to TestFlight"
   lane :beta do
     setup_ci
     key = asc_key

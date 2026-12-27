@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Torsten Albrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Grundlegende Server-Tests: Sicherheits-Header, CSRF-Schutz, Registrierung mit TOTP, Login,
-Ablage nur verschlüsselter Daten und Trennung zwischen Konten.
+"""Basic server tests: security headers, CSRF protection, registration with TOTP, login,
+storing only encrypted data and separation between accounts.
 
-Aufruf: pip install -r requirements.txt pytest httpx && pytest -q
+Usage: pip install -r requirements.txt pytest httpx && pytest -q
 """
 import base64, os, secrets, sqlite3, sys, tempfile, time
 
@@ -75,11 +75,11 @@ def test_full_flow_and_isolation(client):
     entry, rid = blob(), secrets.token_hex(16)
     assert client.put("/api/records/" + rid, headers=H, json=entry).status_code == 200
     assert client.get("/api/records").json() == [{"id": rid, **entry}]
-    assert client.put("/api/records/2026-11-04", headers=H, json=entry).status_code == 400   # Datum als Kennung abgelehnt
+    assert client.put("/api/records/2026-11-04", headers=H, json=entry).status_code == 400   # date rejected as an identifier
     st = client.post("/api/auth/salt", headers=H, json={"username": "alice"}).json()
     assert st["kdf"]["alg"] == "argon2id" and st["kdf"]["m"] >= 65536
 
-    # Logout, dann Login mit Passwort-Schlüssel und Code aus dem nächsten Zeitfenster
+    # Log out, then log in with the password key and a code from the next time window
     assert client.post("/api/auth/logout", headers=H).status_code == 204
     assert client.get("/api/records").status_code == 401
     bad = client.post("/api/auth/login", headers=H, json={"username": "alice", "authKey": key(), "code": totp_a.now()})
@@ -90,11 +90,11 @@ def test_full_flow_and_isolation(client):
     assert ok.json()["wrappedKey"] == wrapped_a
     client.post("/api/auth/logout", headers=H)
 
-    # Zweites Konto sieht nichts vom ersten
+    # The second account sees nothing of the first one
     register(client, "bob")
     assert client.get("/api/records").json() == []
 
-    # In der Datenbank liegen nur die Chiffrate, die der Client geschickt hat
+    # The database only contains the ciphertexts that the client has sent
     con = sqlite3.connect(os.environ["DB_PATH"])
     rows = con.execute("SELECT iv, ct FROM records").fetchall()
     assert rows == [(entry["iv"], entry["ct"])]

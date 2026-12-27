@@ -1,4 +1,4 @@
-# Tests für Server und Kryptografie bei jedem Push und Merge Request
+# Tests for the server and the cryptography on every push and merge request
 stages: [test, build, release]
 
 secrets:
@@ -21,22 +21,22 @@ crypto-vectors:
     - node tests/vectors/check.mjs
 
 # ---------------------------------------------------------------- Android
-# Baut die App ohne lokales Android Studio. Anleitung: docs/android-release.md
-# Debug-APK: manuell im Pipeline-Menü starten.
-# Release (APK + AAB, signiert): bei Tags vX.Y.Z, wenn KW_KEYSTORE_FILE (Typ „File“), KW_KEYSTORE_PASSWORD,
-# KW_KEY_ALIAS und KW_KEY_PASSWORD gesetzt sind (Settings → CI/CD → Variables, „Protected“).
-# Version: Tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203 (mobile/scripts/ci-version.sh).
+# Builds the app without a local Android Studio. Instructions: docs/android-release.md
+# Debug APK: start it by hand in the pipeline menu.
+# Release (APK + AAB, signed): on tags vX.Y.Z if KW_KEYSTORE_FILE (type "File"), KW_KEYSTORE_PASSWORD,
+# KW_KEY_ALIAS and KW_KEY_PASSWORD are set (Settings → CI/CD → Variables, "Protected").
+# Version: tag v1.2.3 → versionName 1.2.3, versionCode 1*10000 + 2*100 + 3 = 10203 (mobile/scripts/ci-version.sh).
 .android:
   stage: build
-  # Gleiche Umgebung wie F-Droids Bauserver (Debian trixie, Debian-OpenJDK 21, identisches Node-Archiv),
-  # damit die Release-APK bytegleich nachgebaut werden kann (Reproducible Builds, docs/fdroid.md).
+  # Same environment as F-Droid's build server (Debian trixie, Debian OpenJDK 21, identical Node archive),
+  # so that the release APK can be rebuilt byte for byte (reproducible builds, docs/fdroid.md).
   image: debian:trixie
   variables:
     ANDROID_HOME: $CI_PROJECT_DIR/.android-sdk
     ANDROID_USER_HOME: $CI_PROJECT_DIR/.android-user
     GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home
     JAVA_HOME: /usr/lib/jvm/java-21-openjdk-amd64
-    # muss mit sudo: in metadata/app.kopfwetter.yml bei F-Droid übereinstimmen
+    # has to match sudo: in metadata/app.kopfwetter.yml at F-Droid
     NODE_VERSION: "22.23.5"
     NODE_SHA256: "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8"
   cache:
@@ -56,8 +56,8 @@ crypto-vectors:
       fi
     - (yes || true) | sdkmanager --licenses > /dev/null
     - sdkmanager --install "platform-tools" "platforms;android-36" > /dev/null
-    # Jeder Schritt eine eigene Zeile: in einer &&-Kette bricht die Shell bei Fehlern sonst nicht ab.
-    # --ignore-scripts: keine Downloads vorgebauter Programme durch Paket-Skripte (auch für F-Droid)
+    # Every step on its own line: otherwise the shell does not abort on errors in an && chain.
+    # --ignore-scripts: no downloads of prebuilt programs by package scripts (also for F-Droid)
     - cd mobile
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm run build
@@ -83,7 +83,7 @@ android-release:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v/ && $KW_KEYSTORE_FILE'
   script:
-    # Die File-Variable enthält die .jks als Base64 (GitLab speichert nur Text). Zurückwandeln, falls nötig.
+    # The File variable holds the .jks as Base64 (GitLab only stores text). Convert it back if necessary.
     - |
       if base64 -d "$KW_KEYSTORE_FILE" > /tmp/kw-release.jks 2>/dev/null && [ -s /tmp/kw-release.jks ]; then
         export KW_KEYSTORE_FILE=/tmp/kw-release.jks
@@ -100,9 +100,9 @@ android-release:
       dotenv: release.env
     expire_in: never
 
-# Kopfwetter Labs: eigene Test-App (app.kopfwetter.labs) mit eingeschalteten Testfunktionen, läuft neben der
-# normalen App. Bei jedem Push auf den Branch „labs“; der Branch muss geschützt sein, sonst fehlen die
-# Keystore-Variablen. Kein Release, kein F-Droid, kein Store. Anleitung: docs/labs.md
+# Kopfwetter Labs: a separate test app (app.kopfwetter.labs) with the test features switched on, runs next to the
+# normal app. On every push to the branch "labs"; the branch has to be protected, otherwise the
+# keystore variables are missing. No release, no F-Droid, no store. Instructions: docs/labs.md
 android-labs:
   extends: .android
   rules:
@@ -114,7 +114,7 @@ android-labs:
       if base64 -d "$KW_KEYSTORE_FILE" > /tmp/kw-release.jks 2>/dev/null && [ -s /tmp/kw-release.jks ]; then
         export KW_KEYSTORE_FILE=/tmp/kw-release.jks
       fi
-    # Jede Pipeline bekommt einen höheren versionCode, damit Android das Update über die vorige Labs-Version installiert
+    # Every pipeline gets a higher versionCode so that Android installs the update over the previous Labs version
     - BASE=$(sed -n 's/^versionName=//p' ../version.properties | tr -d '\r')
     - export KW_VERSION_NAME="$BASE-labs.$CI_PIPELINE_IID" KW_VERSION_CODE="$CI_PIPELINE_IID"
     - ./gradlew --no-daemon assembleLabs
@@ -125,7 +125,7 @@ android-labs:
     paths: [kopfwetter-labs.apk]
     expire_in: 90 days
 
-# Legt unter Deploy → Releases eine Seite mit Download-Links an. Feste Adresse für F-Droid (Reproducible Builds):
+# Creates a page with download links under Deploy → Releases. Fixed address for F-Droid (reproducible builds):
 # $CI_PROJECT_URL/-/releases/vX.Y.Z/downloads/kopfwetter-X.Y.Z.apk
 android-gitlab-release:
   stage: release
@@ -138,7 +138,7 @@ android-gitlab-release:
   release:
     tag_name: $CI_COMMIT_TAG
     name: Kopfwetter $KW_VERSION_NAME
-    description: "Android-Version $KW_VERSION_NAME (versionCode $KW_VERSION_CODE). APK zum direkten Installieren, AAB für Google Play, Prüfsummen in der .sha256-Datei."
+    description: "Android version $KW_VERSION_NAME (versionCode $KW_VERSION_CODE). APK for direct installation, AAB for Google Play, checksums in the .sha256 file."
     assets:
       links:
         - name: kopfwetter-$KW_VERSION_NAME.apk
@@ -149,10 +149,10 @@ android-gitlab-release:
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.aab
           direct_asset_path: /kopfwetter-$KW_VERSION_NAME.aab
           link_type: package
-        # feste Adresse der jeweils neuesten APK für die Landingpage:
+        # fixed address of the latest APK for the landing page:
         # $CI_PROJECT_URL/-/releases/permalink/latest/downloads/kopfwetter.apk
-        # GitLab verlangt pro Release eindeutige Link-URLs: ?inline=false unterscheidet sie vom versionierten APK-Link
-        - name: kopfwetter.apk (neueste Version)
+        # GitLab requires unique link URLs per release: ?inline=false distinguishes it from the versioned APK link
+        - name: kopfwetter.apk (latest version)
           url: $CI_PROJECT_URL/-/jobs/$ANDROID_JOB_ID/artifacts/raw/kopfwetter-$KW_VERSION_NAME.apk?inline=false
           direct_asset_path: /kopfwetter.apk
           link_type: package
@@ -161,7 +161,7 @@ android-gitlab-release:
           direct_asset_path: /kopfwetter-$KW_VERSION_NAME.sha256
           link_type: other
 
-# Google Play (docs/play-store.md). Aktiv erst, wenn die File-Variable PLAY_JSON_KEY (Dienstkonto-Schlüssel) gesetzt ist.
+# Google Play (docs/play-store.md). Only active once the File variable PLAY_JSON_KEY (service account key) is set.
 .play:
   stage: release
   image: ruby:3.3
@@ -171,23 +171,23 @@ android-gitlab-release:
   before_script:
     - gem install fastlane -N --silent
 
-# AAB + Änderungsnotizen (fastlane/metadata/android/*/changelogs/<versionCode>.txt) in einen Test-Track laden.
-# PLAY_TRACK und PLAY_RELEASE_STATUS lassen sich unter Settings → CI/CD → Variables überschreiben.
+# Upload the AAB + release notes (fastlane/metadata/android/*/changelogs/<versionCode>.txt) to a test track.
+# PLAY_TRACK and PLAY_RELEASE_STATUS can be overridden under Settings → CI/CD → Variables.
 android-play:
   extends: .play
   needs: [android-release]
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v/ && $KW_KEYSTORE_FILE && $PLAY_JSON_KEY'
   variables:
-    PLAY_TRACK: internal          # internal | alpha (geschlossener Test) | beta (offener Test) | production
-    PLAY_RELEASE_STATUS: draft    # draft, solange die App noch nie veröffentlicht war; danach completed
+    PLAY_TRACK: internal          # internal | alpha (closed test) | beta (open test) | production
+    PLAY_RELEASE_STATUS: draft    # draft as long as the app has never been published; completed after that
   script:
     - fastlane supply --package_name app.kopfwetter --json_key "$PLAY_JSON_KEY"
         --aab "kopfwetter-$KW_VERSION_NAME.aab" --track "$PLAY_TRACK" --release_status "$PLAY_RELEASE_STATUS"
         --metadata_path fastlane/metadata/android
         --skip_upload_apk true --skip_upload_metadata true --skip_upload_images true --skip_upload_screenshots true
 
-# Store-Eintrag (Texte, Icon, Grafik, Screenshots) aus fastlane/metadata/android hochladen – von Hand starten.
+# Upload the store listing (texts, icon, graphic, screenshots) from fastlane/metadata/android – start it by hand.
 android-play-listing:
   extends: .play
   rules:
@@ -200,10 +200,10 @@ android-play-listing:
         --skip_upload_apk true --skip_upload_aab true --skip_upload_changelogs true
 
 # ---------------------------------------------------------------- iOS
-# Läuft auf den macOS-Runnern von GitLab (GitLab for Open Source / Ultimate). Anleitung: docs/ios-release.md
-# ios-simulator: prüft ohne Apple-Konto, ob die App baut (manuell starten).
-# ios-certs: legt einmalig Zertifikat und Provisioning-Profil an und speichert sie verschlüsselt als Secure Files (manuell).
-# ios-release: bei Tags vX.Y.Z signierte .ipa bauen und zu TestFlight hochladen.
+# Runs on GitLab's macOS runners (GitLab for Open Source / Ultimate). Instructions: docs/ios-release.md
+# ios-simulator: checks without an Apple account whether the app builds (start it by hand).
+# ios-certs: creates the certificate and provisioning profile once and stores them encrypted as Secure Files (by hand).
+# ios-release: on tags vX.Y.Z builds the signed .ipa and uploads it to TestFlight.
 .ios:
   stage: build
   tags: [saas-macos-medium-m1]
