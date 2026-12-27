@@ -3,12 +3,14 @@
 # Kopfwetter – mood diary (self-hosted)
 
 Daily mood diary: mood, anxiety, drive (each 1–10), activities, medication and a note,
-plus a 30-day chart, a history and a CSV backup.
+plus a chart (7 days, 30 days or 3 months), a history and a CSV backup.
 FastAPI + SQLite in one container, **with multiple accounts, registration with approval, two-factor login and end-to-end encryption**.
 
 > **Not a medical device.** Kopfwetter is a diary and does not replace diagnosis or treatment. In a crisis in Germany: Telefonseelsorge 0800 111 0 111 or 0800 111 0 222, emergency number 112. In other countries: [findahelpline.com](https://findahelpline.com).
 
 **More documents:** [Cryptography and threat model](docs/CRYPTO.md) · [Reporting security issues](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Third-party licences](THIRD_PARTY_NOTICES.md) · [Release checklist](docs/RELEASE-CHECKLIST.md)
+
+**App releases** (in German): [Android](docs/android-release.md) · [Google Play](docs/play-store.md) · [F-Droid](docs/fdroid.md) · [iOS](docs/ios-release.md) · [AltStore PAL](docs/altstore-pal.md) · [Labs test app](docs/labs.md)
 
 
 **Repositories:** the app (this repository, AGPL-3.0) and **kopfwetter/crypto** with the specification, test vectors and drafts for sharing and post-quantum cryptography (Apache-2.0).
@@ -21,7 +23,8 @@ FastAPI + SQLite in one container, **with multiple accounts, registration with a
 | **Brute force** | After 5 failed attempts sign-in is locked for 15 minutes. |
 | **Encryption** | All content is encrypted in the browser with a random **data key** (AES-256-GCM) **before** it is sent. The server only stores the data key wrapped: with a key derived from the password (Argon2id with 64 MiB, then HKDF) and optionally with the recovery key. |
 | **Metadata** | All content lives in one table with random-looking identifiers (HMAC) and is padded to fixed sizes. The server sees neither the date nor the type of a record nor the length of a note. |
-| **Lock** | After 5, 15 or 60 minutes of inactivity or on closing, the app locks. It is unlocked with the password. |
+| **Lock** | After 5, 15 or 60 minutes of inactivity or on closing, the app locks. It is unlocked with the password, in the iOS and Android apps optionally by fingerprint or Face ID. |
+| **Biometrics (apps only)** | Off by default, switched on under "Security" with the password. The data key is then also kept in the Android Keystore or the iOS Keychain, on this device only. It becomes unusable as soon as new fingerprints or a new face are enrolled. The server is not involved. |
 | **Recovery** | A recovery key (160 bits, 32 characters) together with the second factor can set a new password. The server only stores an Argon2id hash of it and the wrapped data key. |
 | **Password** | The password itself never reaches the server. It only receives a login key derived from it and stores an Argon2id hash of that. |
 | **2FA secret** | Stored encrypted in the DB (key from `APP_SECRET`). |
@@ -140,23 +143,34 @@ One container, two addresses:
 
 ## A day in the app
 
-The start page ("Today") is deliberately short and follows the day:
+Since version 1.3.0 a bar at the bottom leads to all areas:
+
+| Area | Content |
+|---|---|
+| **Today** | week strip, "What would you like to note?", daily overview |
+| **History** | chart and entries for 7 days, 30 days or 3 months; questionnaires and patterns, if switched on |
+| **Medication** | medication and intakes, if switched on |
+| **More** | add-ons, notes for the session, PDF report, account, security, administration |
+
+The buttons for crisis mode and safety plan are always at the top. If you prefer the previous layout, switch off
+"New layout" under **More → Add-ons**. Your data stays the same.
+
+"Today" is deliberately short and follows the day. Tapping a tile opens the form:
 
 - **Morning check-in:** mood, anxiety and drive (each 1–10, as in the evening) and optionally an intention, "the one thing that matters today".
   Chart, patterns and report use the evening values; if the check-out is missing, the morning values. Older check-ins with
   mood and energy (1–5) stay readable but don't feed into the chart.
 - **Feelings:** during the day tap a feeling, choose its intensity (mild, moderate, strong) and optionally note the trigger. Each feeling is saved with the time. The selection emphasises feelings that are common in depression (empty, hopeless, exhausted, overwhelmed …), plus lighter feelings and a free field. For "hopeless", "worthless" or "empty" at strong intensity, a pointer to the Telefonseelsorge crisis line appears.
-- **Evening check-out:** mood, anxiety and drive (1–10), intention achieved?, activities, medication and note. It opens from 5 pm; before that it shows a tip.
+- **Evening check-out:** mood, anxiety and drive (1–10), intention achieved?, activities, medication and note. It is due from 5 pm but can be filled in earlier.
 - **Daily overview:** everything of the day in chronological order, including medication intakes. Feelings can be tapped and changed there.
-- **My history:** PHQ-9 and GAD-7 as monthly bars (last questionnaire of the month) with a note on when the next one is due.
+- **My history** (in the "History" area): PHQ-9 and GAD-7 as monthly bars (last questionnaire of the month) with a note on when the next one is due.
 
-History, patterns, medication, notes for the session, PDF report and security are under **"History & more"**.
 Feelings appear in the PDF report (overview and per day) and can be downloaded as CSV.
 
 ## Add-ons
 
 The core stays simple: account and encryption, morning check-in and evening check-out, daily overview, history,
-safety plan and crisis mode, export. Everything else is switched on under **"History & more" → "Add-ons"**:
+safety plan and crisis mode, export. Everything else is switched on under **More → Add-ons**:
 
 | Add-on | Info page | Content |
 |---|---|---|
@@ -165,24 +179,35 @@ safety plan and crisis mode, export. Everything else is switched on under **"His
 | Medication | `tabletten.kopfwetter.app` | Medication, intakes, daily overview in the check-out, CSV |
 | Patterns | `muster.kopfwetter.app` | Year overview, weekdays, activities |
 | Therapy | `therapie.kopfwetter.app` | Notes for the session, PDF report |
-| Journal (planned) | `journal.kopfwetter.app` | Longer diary entries, prompts, on-device search |
+| Journal (test) | `journal.kopfwetter.app` | Longer diary entries, prompts, on-device search, entries "only for me" |
+| Reminders (test) | – | Appointments and tasks on one day or on weekdays, optionally with a notification |
 | Sharing (planned) | `teilen.kopfwetter.app` | Encrypted link with a second code for clinicians, PQC-ready |
 
 - The selection is **saved** encrypted in the `prefs` record, so it applies in the app and in the browser.
-- **New accounts:** all add-ons off. Accounts from before the add-ons: on, where data already exists.
+- **New accounts:** all add-ons off, except the new layout. Accounts from before the add-ons: on, where data already exists.
 - **Switching off** only hides; the entries remain stored, encrypted. The PDF report only contains data from enabled add-ons.
 - **Info pages:** set `ADDON_DOMAIN=kopfwetter.app` and in the Cloudflare tunnel point the five hostnames at the same service.
   Without `ADDON_DOMAIN` they live under `/addon/<name>`. "Enable in Kopfwetter" leads to
   `WEB_URL/?addon=<name>`: after sign-in the add-on settings open with the add-on highlighted.
-- The texts of the info pages are in `landing.py` (`ADDON_INFO`). Planned add-ons (`"planned": True`) have an info page without "Enable", with a pointer to the roadmap; `journal.` and `teilen.` also need a hostname in the Cloudflare tunnel.
+- The texts of the info pages are in `landing.py` (`ADDON_INFO`). Add-ons marked `"planned": True` (journal and sharing) have an info page without "Enable", with a pointer to the roadmap; `journal.` and `teilen.` also need a hostname in the Cloudflare tunnel.
+
+### Test features (Labs)
+
+Journal, reminders, notifications and your own activities in the check-out are still being tested. They are only visible
+if test features are switched on:
+
+- **Per account:** open the app once with `?labs=1` appended to the address; `?labs=0` hides them again. Entries are kept.
+- **Kopfwetter Labs:** a separate Android test app with its own icon, in which they are visible from the start. It is built from the `labs` branch.
+
+Details in [docs/labs.md](docs/labs.md) (German).
 
 ## Crisis mode
 
-For hard phases, such as a depressive episode. One tap on "Hard phase? Turn on crisis mode" below the tabs
+For hard phases, such as a depressive episode. One tap on "Crisis mode" at the top
 is enough, no reason needed; "End crisis mode" turns it off just as easily. The state is stored
 encrypted (`crisis-<date>-…` with start and end) and applies on all devices.
 
-- **Only the essentials:** tabs, check-ins, feelings, questionnaires, chart, patterns and medication are hidden, not deleted.
+- **Only the essentials:** the bottom bar, check-ins, feelings, questionnaires, chart, patterns and medication are hidden, not deleted.
   Larger text, calm colours, no due dates or ratings.
 - **Help at the very top:** contacts from the safety plan with a call button, "What helps you" and "What matters to you" from the
   safety plan, Telefonseelsorge and emergency number. Without a safety plan, a suggestion to create one in calmer times.
@@ -194,7 +219,7 @@ encrypted (`crisis-<date>-…` with start and end) and applies on all devices.
 
 ## Medication: intakes with time
 
-In the "Medication" card, under "Manage medication", you add your medication: name, dose and optionally the planned
+In the "Medication" area, under "Manage medication", you add your medication: name, dose and optionally the planned
 times (e.g. `08:00, 20:00`; empty = as needed). Then:
 
 - **"Taken now"** records the intake with the current time. For past days a form opens with the
@@ -263,7 +288,7 @@ Without consent they can only view or export their data, or delete the account.
 
 ## Apps for iOS and Android
 
-The `mobile/` folder contains a Capacitor 8 project. Instructions are in [`mobile/README.md`](mobile/README.md).
+The `mobile/` folder contains a Capacitor 8 project. Instructions are in [`mobile/README.md`](mobile/README.md) (German).
 
 ## Icon and home screen
 
