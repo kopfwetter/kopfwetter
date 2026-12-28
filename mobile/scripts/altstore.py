@@ -24,9 +24,17 @@ def die(msg):
     print("Error: " + msg, file=sys.stderr); sys.exit(1)
 
 
-def http_json(url):
+def http_open(url, timeout):
+    """Only https: urllib would also open file:// and the package address comes from a server response."""
+    if not url.lower().startswith("https://"):
+        die(f"Address is not https: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "kopfwetter-altstore/1"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    # nosemgrep: dynamic-urllib-use-detected
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def http_json(url):
+    with http_open(url, 60) as r:
         return json.load(r)
 
 
@@ -167,8 +175,7 @@ def cmd_fetch(a):
         die(f"Package not ready yet (status: {r.get('status')}). Try again later.")
     with tempfile.TemporaryDirectory() as tmp:
         target = os.path.join(tmp, "adp.zip")
-        req = urllib.request.Request(url, headers={"User-Agent": "kopfwetter-altstore/1"})
-        with urllib.request.urlopen(req, timeout=600) as resp, open(target, "wb") as f:
+        with http_open(url, 600) as resp, open(target, "wb") as f:
             shutil.copyfileobj(resp, f)
         cmd_add(a, target)
 

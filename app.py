@@ -224,6 +224,8 @@ def rotate_totp_secrets(con) -> int:
         except InvalidToken:
             sys.exit("A TOTP secret can be read neither with APP_SECRET nor with APP_SECRET_PREVIOUS. "
                      "Is APP_SECRET_PREVIOUS the previous APP_SECRET? Nothing was changed.")
+        # table and key are the constants from above, the values are bound parameters
+        # nosemgrep: sqlalchemy-execute-raw-query
         con.execute(f"UPDATE {table} SET totp_secret=? WHERE {key}=?", (new, ident))
         changed += 1
     return changed
@@ -254,8 +256,10 @@ LEGACY_TABLES = ("entries", "assessments", "items")
 
 def drop_empty_legacy_tables(con):
     """Deletes the v1 tables as soon as no account has data in them any more."""
-    for t in LEGACY_TABLES:
+    for t in LEGACY_TABLES:   # fixed names, no user input
+        # nosemgrep: sqlalchemy-execute-raw-query, formatted-sql-query
         if table_exists(con, t) and not con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone():
+            # nosemgrep: sqlalchemy-execute-raw-query, formatted-sql-query
             con.execute(f"DROP TABLE {t}")
 
 
@@ -1198,6 +1202,7 @@ def legacy_get(user: dict = Depends(current_user)):
     out = {}
     with db() as con:
         for t, key in (("entries", "date"), ("assessments", "id"), ("items", "id")):
+            # nosemgrep: sqlalchemy-execute-raw-query
             out[t] = [dict(r) for r in con.execute(f"SELECT {key} AS key, iv, ct FROM {t} WHERE user_id=?", (user["id"],))] \
                 if table_exists(con, t) else []
     return out
@@ -1208,6 +1213,7 @@ def legacy_done(user: dict = Depends(current_user)):
     with db() as con:
         for t in LEGACY_TABLES:
             if table_exists(con, t):
+                # nosemgrep: sqlalchemy-execute-raw-query
                 con.execute(f"DELETE FROM {t} WHERE user_id=?", (user["id"],))
         drop_empty_legacy_tables(con)
 
