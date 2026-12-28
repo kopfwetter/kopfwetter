@@ -1,4 +1,5 @@
-fastapi==0.115.6
+fastapi==0.169.1
+starlette==1.11.2
 uvicorn[standard]==0.32.1
 pyotp==2.9.0
 argon2-cffi==23.1.0
